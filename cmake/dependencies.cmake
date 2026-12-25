@@ -15,6 +15,14 @@ if(NOT TARGET simple_enum::simple_enum)
 endif()
 set_target_properties(simple_enum PROPERTIES SYSTEM ON)
 
+cpmaddpackage(
+  glaze
+  GITHUB_REPOSITORY
+  stephenberry/glaze
+  GIT_TAG
+  v6.0.1)
+set_target_properties(glaze_glaze PROPERTIES SYSTEM ON)
+
 find_package(Boost 1.92 CONFIG REQUIRED COMPONENTS headers)
 
 if(STATE_EXPLORER_ENABLE_TESTS)

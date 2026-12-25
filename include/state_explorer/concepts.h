@@ -3,7 +3,6 @@
 #include <state_explorer/rules.h>
 #include <simple_enum/simple_enum.hpp>
 #include <boost/container_hash/hash.hpp>
-#include <boost/describe/class.hpp>
 #include <concepts>
 #include <cstddef>
 #include <format>
@@ -12,18 +11,42 @@
 
 namespace state_explorer::concepts
   {
+/// A plain structure: the reflection of glaze reads its members.
 template<typename type>
-concept described = boost::container_hash::is_described_class<type>::value;
+concept structure = std::is_class_v<type> and std::is_aggregate_v<type> and not std::ranges::range<type>;
 
-/// boost::hash accepts every type and fails in its body, so the sources of a hash are named here.
 template<typename type>
-concept hashable = described<type> or requires(type const & value) {
+concept scalar_range = std::ranges::input_range<type> and std::is_scalar_v<std::ranges::range_value_t<type>>;
+
+template<typename type>
+concept own_hash = requires(type const & value) {
   { hash_value(value) } -> std::convertible_to<std::size_t>;
 };
 
-/// A value that a report can show: an enum by its name, a described structure by its members, or a formatter.
+/// boost::hash takes every type and fails in its body; boost::hash_value names the types it knows.
 template<typename type>
-concept reportable = simple_enum::bounded_enum<type> or described<type> or std::formattable<type, char>;
+concept boost_hash = requires(type const & value) {
+  { boost::hash_value(value) } -> std::same_as<std::size_t>;
+};
+
+/// The members and the elements are checked where they are hashed.
+template<typename type>
+concept hashable = own_hash<type> or structure<type> or std::ranges::input_range<type> or boost_hash<type>;
+
+/// std::format can print the value. Wider than std::formattable, which refuses a formatter written only for
+/// std::format_context; such a formatter would be passed over without a word.
+template<typename type>
+concept printable
+  = std::default_initializable<std::formatter<type, char>>
+    and requires(std::formatter<type, char> const & formatter, type const & value, std::format_context & context) {
+          { formatter.format(value, context) } -> std::same_as<std::format_context::iterator>;
+        };
+
+/// A value that a report can show: an enum by its name, a structure by its members, a range by its elements, or a
+/// formatter.
+template<typename type>
+concept reportable
+  = simple_enum::bounded_enum<type> or structure<type> or std::ranges::input_range<type> or printable<type>;
 
 template<typename type>
 concept state = std::copyable<type> and std::equality_comparable<type> and hashable<type> and reportable<type>;

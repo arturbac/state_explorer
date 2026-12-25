@@ -58,7 +58,6 @@ struct state_t
 
   auto operator==(state_t const &) const -> bool = default;
   };
-BOOST_DESCRIBE_STRUCT(state_t, (), (login, revoke, session_open))
 
 auto both_finished(state_t const & s) -> bool
   { return (s.login == login_e::finished or s.login == login_e::refused) and s.revoke == revoke_e::finished; }

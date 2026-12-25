@@ -2,6 +2,7 @@
 #include <simple_enum/std_format.hpp>
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 // The checks are static: the program only has to compile.
@@ -31,22 +32,18 @@ struct state_t
   auto operator==(state_t const &) const -> bool = default;
   };
 
-// clang-format off: it removes the parentheses around a single member
-BOOST_DESCRIBE_STRUCT(state_t, (), (value))
-// clang-format on
-
 struct state_without_equality_t
   {
   int value;
   };
 
-// clang-format off: it removes the parentheses around a single member
-BOOST_DESCRIBE_STRUCT(state_without_equality_t, (), (value))
-// clang-format on
-
-struct state_without_hash_t
+// Not an aggregate, so its members cannot be read, and without an own hash.
+class state_without_hash_t
   {
-  int value;
+  int value_{};
+
+public:
+  explicit state_without_hash_t(int value);
 
   auto operator==(state_without_hash_t const &) const -> bool = default;
   };
@@ -60,10 +57,8 @@ struct event_with_parameter_t
   auto kind() const -> event_e;
   };
 
-BOOST_DESCRIBE_STRUCT(event_with_parameter_t, (), (parameter, kind_value))
-
 // Everything a model needs except the possible events and the step rules.
-template<typename state_type, typename event_type>
+template<std::copyable state_type, std::copyable event_type>
 struct common_t
   {
   using state_t = state_type;
@@ -77,7 +72,7 @@ struct common_t
   static constexpr std::array<state_rule_t<state_t>, 0> state_rules{};
   };
 
-template<typename state_type>
+template<std::copyable state_type>
 struct with_possible_t : common_t<state_type, event_e>
   {
   static auto possible(state_type const &, event_e) -> bool;
@@ -111,6 +106,65 @@ struct with_wrong_step_rules_t : without_step_rules_t
   {
   static constexpr std::array<state_rule_t<state_t>, 0> step_rules{};
   };
+
+struct own_hash_t
+  {
+  int value;
+
+  friend auto hash_value(own_hash_t const &) -> std::size_t;
+  };
+
+static_assert(concepts::structure<state_t>);
+static_assert(not concepts::structure<int>);
+static_assert(not concepts::structure<std::array<int, 1>>);
+static_assert(not concepts::structure<state_without_hash_t>);
+
+static_assert(concepts::scalar_range<std::array<int, 1>>);
+static_assert(not concepts::scalar_range<std::array<state_t, 1>>);
+static_assert(not concepts::scalar_range<int>);
+
+static_assert(concepts::own_hash<own_hash_t>);
+static_assert(not concepts::own_hash<state_t>);
+
+static_assert(concepts::boost_hash<int>);
+static_assert(concepts::boost_hash<std::optional<int>>);
+static_assert(not concepts::boost_hash<state_t>);
+
+static_assert(concepts::hashable<state_t>);
+static_assert(concepts::hashable<own_hash_t>);
+static_assert(concepts::hashable<std::array<state_t, 1>>);
+static_assert(concepts::hashable<event_e>);
+static_assert(not concepts::hashable<state_without_hash_t>);
+
+static_assert(concepts::reportable<state_t>);
+static_assert(concepts::reportable<event_e>);
+static_assert(concepts::reportable<std::array<state_t, 1>>);
+static_assert(concepts::reportable<int>);
+static_assert(not concepts::reportable<state_without_hash_t>);
+
+static_assert(concepts::printable<int>);
+static_assert(not concepts::printable<state_t>);
+
+static_assert(concepts::outcome<event_e>);
+static_assert(not concepts::outcome<state_without_equality_t>);
+
+static_assert(concepts::event_with_kind<event_with_parameter_t>);
+static_assert(not concepts::event_with_kind<state_t>);
+
+static_assert(concepts::range_of<std::array<int, 1>, int>);
+static_assert(not concepts::range_of<std::array<int, 1>, long>);
+static_assert(not concepts::range_of<int, int>);
+
+static_assert(concepts::has_possible<with_possible_t<state_t>>);
+static_assert(not concepts::has_possible<with_events_t>);
+static_assert(concepts::has_events<with_events_t>);
+static_assert(not concepts::has_events<with_possible_t<state_t>>);
+
+static_assert(concepts::step_rules_of<no_step_rules_t, with_events_t>);
+static_assert(concepts::step_rules_of<
+              std::array<state_explorer::step_rule_t<state_t, event_with_parameter_t, event_e>, 1>,
+              with_events_t>);
+static_assert(not concepts::step_rules_of<std::array<state_rule_t<state_t>, 1>, with_events_t>);
 
 static_assert(concepts::state<state_t>);
 static_assert(not concepts::state<state_without_equality_t>);

@@ -1,0 +1,182 @@
+#include <state_explorer/reflect.hpp>
+#include <boost/ut.hpp>
+#include <array>
+#include <cstdint>
+#include <format>
+#include <set>
+#include <string>
+#include <string_view>
+
+// The types are outside of an anonymous namespace: the reflection of glaze needs external names.
+namespace reflect_ut
+  {
+enum struct login_e : uint8_t
+  {
+  before_check,
+  checked,
+  finished,
+  refused
+  };
+enum struct revoke_e : uint8_t
+  {
+  before_mark,
+  marked,
+  finished
+  };
+
+consteval auto adl_enum_bounds(login_e) { return simple_enum::adl_info{login_e::before_check, login_e::refused}; }
+
+consteval auto adl_enum_bounds(revoke_e) { return simple_enum::adl_info{revoke_e::before_mark, revoke_e::finished}; }
+
+struct state_t
+  {
+  login_e login;
+  revoke_e revoke;
+  bool session_open;
+  };
+
+struct single_t
+  {
+  int value;
+  };
+
+struct array_t
+  {
+  std::array<int, 3> slots;
+  std::array<single_t, 2> entries;
+  std::array<revoke_e, 1> phases;
+  };
+
+struct nested_t
+  {
+  uint32_t owner;
+  state_t inner;
+  };
+
+inline constexpr std::size_t own_hash{17};
+
+struct own_hash_t
+  {
+  int value;
+
+  friend auto hash_value(own_hash_t const &) -> std::size_t { return own_hash; }
+  };
+
+struct holds_own_hash_t
+  {
+  own_hash_t member;
+  };
+
+struct own_text_t
+  {
+  int value;
+  };
+
+struct holds_own_text_t
+  {
+  own_text_t member;
+  };
+
+struct any_visitor_t
+  {
+  void operator()(std::string_view, auto const &) const;
+  };
+
+struct int_visitor_t
+  {
+  void operator()(std::string_view, int const &) const;
+  };
+  }  // namespace reflect_ut
+
+template<>
+struct std::formatter<reflect_ut::own_text_t> : std::formatter<std::string_view>
+  {
+  auto format(reflect_ut::own_text_t const &, std::format_context & context) const -> std::format_context::iterator
+    { return std::formatter<std::string_view>::format("own text", context); }
+  };
+
+static_assert(state_explorer::concepts::printable<reflect_ut::own_text_t>);
+static_assert(state_explorer::concepts::member_visitor<reflect_ut::any_visitor_t, reflect_ut::state_t>);
+static_assert(state_explorer::concepts::member_visitor<reflect_ut::int_visitor_t, reflect_ut::single_t>);
+static_assert(not state_explorer::concepts::member_visitor<reflect_ut::int_visitor_t, reflect_ut::nested_t>);
+static_assert(not state_explorer::concepts::member_visitor<reflect_ut::any_visitor_t, int>);
+
+using namespace boost::ut;
+using namespace reflect_ut;
+using state_explorer::hash_of;
+
+namespace
+  {
+template<state_explorer::concepts::reportable type>
+[[nodiscard]]
+auto text_of(type const & value) -> std::string
+  {
+  state_explorer::text_buffer_t buffer{};
+  state_explorer::append_text(buffer, value);
+  return buffer.text;
+  }
+
+suite<"reflect"> const reflect_suite{
+  [] -> void
+  {
+    "text of the state of P1"_test = [] -> void
+    {
+      auto const text{text_of(state_t{.login = login_e::checked, .revoke = revoke_e::marked, .session_open = true})};
+      expect(text == "login=checked revoke=marked session_open=true") << text;
+    };
+
+    "every state of P1 has its own hash"_test = [] -> void
+    {
+      std::set<std::size_t> hashes;
+      for(auto const login: {login_e::before_check, login_e::checked, login_e::finished, login_e::refused})
+        for(auto const revoke: {revoke_e::before_mark, revoke_e::marked, revoke_e::finished})
+          for(bool const open: {false, true})
+            hashes.insert(hash_of(state_t{.login = login, .revoke = revoke, .session_open = open}));
+      expect(hashes.size() == 24_ul) << "different hashes:" << hashes.size();
+    };
+
+    "a single member"_test = [] -> void
+    {
+      expect(text_of(single_t{.value = 1}) == "value=1") << text_of(single_t{.value = 1});
+      expect(hash_of(single_t{.value = 1}) != hash_of(single_t{.value = 2})) << "the member is not hashed";
+    };
+
+    "arrays of numbers, structures and enums"_test = [] -> void
+    {
+      array_t const value{.slots = {1, 2, 3}, .entries = {{{.value = 4}, {.value = 5}}}, .phases = {revoke_e::marked}};
+      array_t const swapped{
+        .slots = {1, 2, 3}, .entries = {{{.value = 5}, {.value = 4}}}, .phases = {revoke_e::marked}
+      };
+      expect(text_of(value) == "slots=[1, 2, 3] entries=[value=4, value=5] phases=[marked]") << text_of(value);
+      expect(hash_of(value) != hash_of(swapped)) << "the order of the elements is lost";
+    };
+
+    "a nested structure"_test = [] -> void
+    {
+      nested_t const value{
+        .owner = 9, .inner = {.login = login_e::refused, .revoke = revoke_e::finished, .session_open = false}
+      };
+      nested_t other{value};
+      other.inner.session_open = true;
+      expect(text_of(value) == "owner=9 inner={login=refused revoke=finished session_open=false}") << text_of(value);
+      expect(hash_of(value) != hash_of(other)) << "the nested member is not hashed";
+    };
+
+    "an own hash_value comes before the members"_test = [] -> void
+    {
+      expect(hash_of(own_hash_t{.value = 1}) == own_hash) << hash_of(own_hash_t{.value = 1});
+      expect(hash_of(holds_own_hash_t{.member = {.value = 1}}) == hash_of(holds_own_hash_t{.member = {.value = 2}}))
+        << "the own hash of a member is not used";
+    };
+
+    "an own formatter comes before the members"_test = [] -> void
+    {
+      expect(text_of(own_text_t{.value = 1}) == "own text") << text_of(own_text_t{.value = 1});
+      auto const text{text_of(holds_own_text_t{.member = {.value = 1}})};
+      expect(text == "member=own text") << text;
+    };
+  }
+};
+  }  // namespace
+
+auto main() -> int {}
