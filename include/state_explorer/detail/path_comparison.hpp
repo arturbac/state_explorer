@@ -1,7 +1,7 @@
 #pragma once
 
 #include <state_explorer/comparison.h>
-#include <state_explorer/detail/explorer.hpp>
+#include <state_explorer/detail/events_of.hpp>
 #include <state_explorer/detail/first_difference.hpp>
 #include <state_explorer/errors.h>
 #include <algorithm>
