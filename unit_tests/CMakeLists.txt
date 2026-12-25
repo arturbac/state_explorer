@@ -1,0 +1,13 @@
+function(add_state_explorer_test source)
+  get_filename_component(name ${source} NAME_WE)
+  add_executable(${name} ${source})
+  target_link_libraries(${name} PRIVATE state_explorer::state_explorer Boost::ut state_explorer::warnings)
+  set(directory ${CMAKE_CURRENT_BINARY_DIR}/run/${name})
+  file(MAKE_DIRECTORY ${directory})
+  add_test(NAME ${name} COMMAND ${name})
+  set_tests_properties(${name} PROPERTIES WORKING_DIRECTORY ${directory})
+endfunction()
+
+add_state_explorer_test(concepts_ut.cc)
+add_state_explorer_test(errors_ut.cc)
+add_state_explorer_test(login_race_ut.cc)

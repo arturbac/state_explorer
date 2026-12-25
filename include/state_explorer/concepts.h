@@ -1,0 +1,74 @@
+#pragma once
+
+#include <state_explorer/rules.h>
+#include <simple_enum/simple_enum.hpp>
+#include <boost/container_hash/hash.hpp>
+#include <boost/describe/class.hpp>
+#include <concepts>
+#include <cstddef>
+#include <format>
+#include <ranges>
+#include <type_traits>
+
+namespace state_explorer::concepts
+  {
+template<typename type>
+concept described = boost::container_hash::is_described_class<type>::value;
+
+/// boost::hash accepts every type and fails in its body, so the sources of a hash are named here.
+template<typename type>
+concept hashable = described<type> or requires(type const & value) {
+  { hash_value(value) } -> std::convertible_to<std::size_t>;
+};
+
+/// A value that a report can show: an enum by its name, a described structure by its members, or a formatter.
+template<typename type>
+concept reportable = simple_enum::bounded_enum<type> or described<type> or std::formattable<type, char>;
+
+template<typename type>
+concept state = std::copyable<type> and std::equality_comparable<type> and hashable<type> and reportable<type>;
+
+template<typename type>
+concept outcome = std::copyable<type> and std::equality_comparable<type> and reportable<type>;
+
+/// An event with parameters names its kind; the kind is a bounded enum, so the list of kinds is complete.
+template<typename type>
+concept event_with_kind
+  = requires(type const & event) { requires simple_enum::bounded_enum<std::remove_cvref_t<decltype(event.kind())>>; };
+
+template<typename type>
+concept event = std::copyable<type> and reportable<type> and (simple_enum::bounded_enum<type> or event_with_kind<type>);
+
+template<typename range, typename value>
+concept range_of = std::ranges::input_range<range> and std::same_as<std::ranges::range_value_t<range>, value>;
+
+/// The events are all values of the enum, narrowed by `possible`.
+template<typename type>
+concept has_possible = simple_enum::bounded_enum<typename type::event_t>
+                       and requires(type const & model, type::state_t const & state, type::event_t const & event) {
+                             { model.possible(state, event) } -> std::same_as<bool>;
+                           };
+
+/// The model lists the events of a state itself, in a fixed order.
+template<typename type>
+concept has_events = requires(type const & model, type::state_t const & state) {
+  { model.events(state) } -> range_of<typename type::event_t>;
+};
+
+template<typename rules, typename type>
+concept step_rules_of
+  = std::same_as<rules, no_step_rules_t>
+    or range_of<rules, step_rule_t<typename type::state_t, typename type::event_t, typename type::outcome_t>>;
+
+template<typename type>
+concept model
+  = state<typename type::state_t> and event<typename type::event_t> and outcome<typename type::outcome_t>
+    and (has_possible<type> != has_events<type>)
+    and requires(type const & model, type::state_t const & state, type::event_t const & event) {
+          { model.initial_states() } -> range_of<typename type::state_t>;
+            { model.step(state, event) } -> std::same_as<step_t<typename type::state_t, typename type::outcome_t>>;
+              { model.is_final(state) } -> std::same_as<bool>;
+              requires range_of<std::remove_cvref_t<decltype(model.state_rules)>, state_rule_t<typename type::state_t>>;
+            requires step_rules_of<std::remove_cvref_t<decltype(model.step_rules)>, type>;
+        };
+  }  // namespace state_explorer::concepts
