@@ -1,4 +1,3 @@
-include(GNUInstallDirs)
 include(CMakePackageConfigHelpers)
 
 # Everything is in the component state_explorer: ut-ext brings its own installation rules, which do not belong to this

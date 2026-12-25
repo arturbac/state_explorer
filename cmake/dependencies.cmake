@@ -13,9 +13,13 @@ cpmaddpackage(
   DOWNLOAD_ONLY
   YES)
 if(NOT TARGET simple_enum::simple_enum)
-  add_library(state_explorer_simple_enum INTERFACE)
-  target_include_directories(state_explorer_simple_enum SYSTEM INTERFACE ${simple_enum_SOURCE_DIR}/include)
-  add_library(simple_enum::simple_enum ALIAS state_explorer_simple_enum)
+  # The CMake files of simple_enum give no name with a namespace.
+  if(NOT TARGET simple_enum)
+    add_library(simple_enum INTERFACE)
+    target_include_directories(
+      simple_enum SYSTEM INTERFACE ${simple_enum_SOURCE_DIR}/include ${simple_enum_SOURCE_DIR}/ext_support)
+  endif()
+  add_library(simple_enum::simple_enum ALIAS simple_enum)
 endif()
 
 cpmaddpackage(
@@ -25,7 +29,10 @@ cpmaddpackage(
   stephenberry/glaze
   GIT_TAG
   v6.0.1)
-set_target_properties(glaze_glaze PROPERTIES SYSTEM ON)
+# A project above can have only the headers of glaze and its own target glaze::glaze.
+if(TARGET glaze_glaze)
+  set_target_properties(glaze_glaze PROPERTIES SYSTEM ON)
+endif()
 
 # Also in the installed package configuration.
 set(STATE_EXPLORER_BOOST_VERSION 1.91)

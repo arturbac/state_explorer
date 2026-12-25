@@ -8,7 +8,7 @@ Homepage: https://github.com/arturbac/state_explorer
 Build-Depends: debhelper-compat (= 13),
                cmake (>= 3.28),
                ninja-build,
-               clang (>= 1:22) | clang-22
+               clang-22 | clang (>= 1:22)
 
 Package: libstate-explorer-dev
 Architecture: any

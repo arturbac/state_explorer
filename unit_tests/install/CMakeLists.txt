@@ -5,9 +5,10 @@ project(install_consumer LANGUAGES CXX)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
-# The project has its own simple_enum and glaze, as with CPM; the installed package uses these targets.
-add_library(simple_enum::simple_enum INTERFACE IMPORTED)
-target_include_directories(simple_enum::simple_enum INTERFACE ${SIMPLE_ENUM_INCLUDE})
+# The project has its own simple_enum and glaze, with the same names of targets as from CPM; the installed package uses
+# them.
+add_library(simple_enum INTERFACE)
+target_include_directories(simple_enum SYSTEM INTERFACE ${SIMPLE_ENUM_INCLUDE})
 add_library(glaze::glaze INTERFACE IMPORTED)
 target_include_directories(glaze::glaze INTERFACE ${GLAZE_INCLUDE})
 

@@ -33,7 +33,7 @@ off, and so are the installation rules. They have the options `STATE_EXPLORER_EN
 
 The package has the headers, a static library and a CMake package. It is built from a clone of the repository, in the
 version of the clone; a new version is `git pull` in the clone and the script of the system again. The scripts take no
-arguments and do not run git. The first build downloads the pinned dependencies and checks their sums; the tests run in
+arguments and do not run git. The first build downloads the pinned dependencies; the Debian and Arch scripts check their sums. The tests run in
 every build of the Debian and Arch packages, on Gentoo with `USE=test`.
 
 | system | command | then |
@@ -57,8 +57,8 @@ target_link_libraries(my_tests PRIVATE state_explorer::state_explorer)
 ```
 
 The headers of the library include simple_enum, glaze and Boost. `find_package(state_explorer)` uses the targets
-`simple_enum::simple_enum` and `glaze::glaze` when the project already has them, for example from CPM before this call;
-only missing ones are looked for in the system. Boost 1.91 or newer comes from the system.
+`simple_enum::simple_enum` (or `simple_enum`) and `glaze::glaze` when the project already has them, for example from CPM
+before this call; only missing ones are looked for in the system. Boost 1.91 or newer comes from the system.
 
 ## A whole example
 

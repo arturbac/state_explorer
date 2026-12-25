@@ -3,8 +3,8 @@
 # dependencies of CPM from the component directories glaze, simple-enum, ut-ext and cpm of the source tree, no network
 # (FETCHCONTENT_FULLY_DISCONNECTED).
 
-# clang, or clang-22 when only the package with the version in the name is installed
-CLANG_SUFFIX := $(if $(shell command -v clang++),,-22)
+# clang-22 when it is installed: clang can be an older version next to it
+CLANG_SUFFIX := $(if $(shell command -v clang++-22 2>/dev/null),-22)
 export CC = clang$(CLANG_SUFFIX)
 export CXX = clang++$(CLANG_SUFFIX)
 # The build type None of debhelper adds no NDEBUG: assert off as in the ebuild (also in the headers of the dependencies)

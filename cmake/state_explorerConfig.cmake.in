@@ -3,14 +3,24 @@
 include(CMakeFindDependencyMacro)
 
 # A target that the project already has, for example from CPM, is used; only a missing one is looked for in the system.
+# simple_enum added by CPM has no name with a namespace.
+if(TARGET simple_enum AND NOT TARGET simple_enum::simple_enum)
+  add_library(simple_enum::simple_enum ALIAS simple_enum)
+endif()
 if(NOT TARGET simple_enum::simple_enum)
-  find_dependency(simple_enum)
+  find_dependency(simple_enum 0.9.5)
 endif()
 if(NOT TARGET glaze::glaze)
   find_dependency(glaze)
 endif()
-if(NOT TARGET Boost::headers)
-  find_dependency(Boost @STATE_EXPLORER_BOOST_VERSION@ CONFIG COMPONENTS headers)
+find_dependency(Boost @STATE_EXPLORER_BOOST_VERSION@ CONFIG COMPONENTS headers)
+
+# With DOWNLOAD_ONLY CPM answers find_package, but there is no target.
+if(NOT TARGET simple_enum::simple_enum OR NOT TARGET glaze::glaze)
+  set(${CMAKE_FIND_PACKAGE_NAME}_FOUND FALSE)
+  set(${CMAKE_FIND_PACKAGE_NAME}_NOT_FOUND_MESSAGE
+      "state_explorer needs the targets simple_enum::simple_enum and glaze::glaze before find_package(state_explorer)")
+  return()
 endif()
 
 if(NOT TARGET state_explorer::state_explorer)
