@@ -38,12 +38,11 @@ namespace detail
     if constexpr(concepts::structure<state_type> and not concepts::printable<state_type>)
       for_each_member(
         state,
-        [&cells]<concepts::reportable member_type>(std::string_view name, member_type const & member) -> void
+        [&cells](std::string_view name, concepts::reportable auto const & member) -> void
         {
-          if constexpr(concepts::structure<member_type> and not concepts::printable<member_type>)
-            cells.emplace_back(std::format("{}={{{}}}", name, text_of(member)));
-          else
-            cells.emplace_back(std::format("{}={}", name, text_of(member)));
+          text_buffer_t buffer{};
+          append_member(buffer, name, member);
+          cells.emplace_back(std::move(buffer.text));
         }
       );
     else

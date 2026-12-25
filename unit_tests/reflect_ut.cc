@@ -1,12 +1,16 @@
 #include <state_explorer/reflect.hpp>
 #include <boost/ut.hpp>
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <format>
 #include <optional>
+#include <ranges>
 #include <set>
 #include <string>
 #include <string_view>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 // The types are outside of an anonymous namespace: the reflection of glaze needs external names.
@@ -84,6 +88,14 @@ struct limits_t
   std::string name;
   std::vector<int> numbers;
   std::optional<single_t> deadline;
+  };
+
+struct unordered_t
+  {
+  std::unordered_set<std::string> names;
+  std::unordered_map<int, int> amounts;
+
+  auto operator==(unordered_t const &) const -> bool = default;
   };
 
 struct empty_t
@@ -182,6 +194,28 @@ suite<"reflect"> const reflect_suite{
       expect(text_of(empty) == "name= numbers=[] deadline=none") << text_of(empty);
       expect(text_of(full) == "name=a b numbers=[1] deadline=value=0") << text_of(full);
       expect(hash_of(full) != hash_of(without_deadline)) << "an empty optional equals the value 0";
+    };
+
+    "equal unordered containers filled in another order"_test = [] -> void
+    {
+      unordered_t first{};
+      unordered_t second{};
+      constexpr std::array numbers{1, 2, 3, 4, 5};
+      for(int const number: numbers)
+        {
+        first.names.emplace(std::format("name {}", number));
+        first.amounts.emplace(number, number);
+        }
+      for(int const number: numbers | std::views::reverse)
+        {
+        second.names.emplace(std::format("name {}", number));
+        second.amounts.emplace(number, number);
+        }
+      expect(fatal(first == second)) << "the containers differ";
+      expect(not std::ranges::equal(first.names, second.names)) << "the same order, the test checks nothing";
+      expect(hash_of(first) == hash_of(second)) << "equal values have different hashes";
+      second.amounts.at(1) = 2;
+      expect(hash_of(first) != hash_of(second)) << "an element is not hashed";
     };
 
     "a structure without members"_test = [] -> void

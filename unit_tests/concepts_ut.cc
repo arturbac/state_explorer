@@ -3,6 +3,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <unordered_set>
 #include <vector>
 
 // The checks are static: the program only has to compile.
@@ -25,6 +26,29 @@ enum struct unbounded_e : uint8_t
   {
   first
   };
+
+enum struct bool_e : bool
+  {
+  no,
+  yes
+  };
+// The last value has no successor in the underlying type.
+enum struct full_e : uint8_t
+  {
+  first = 254,
+  last = 255
+  };
+enum struct with_gap_e : uint8_t
+  {
+  first = 1,
+  last = 3
+  };
+
+consteval auto adl_enum_bounds(bool_e) { return simple_enum::adl_info{bool_e::no, bool_e::yes}; }
+
+consteval auto adl_enum_bounds(full_e) { return simple_enum::adl_info{full_e::first, full_e::last}; }
+
+consteval auto adl_enum_bounds(with_gap_e) { return simple_enum::adl_info{with_gap_e::first, with_gap_e::last}; }
 
 struct state_t
   {
@@ -93,6 +117,17 @@ struct with_both_t : with_possible_t<state_t>
   static auto events(state_t const &) -> std::vector<event_e>;
   };
 
+// `possible` cannot narrow the events with a parameter.
+struct with_unused_possible_t : with_events_t
+  {
+  static auto possible(state_t const &, event_with_parameter_t const &) -> bool;
+  };
+
+struct with_changing_events_t : with_possible_t<state_t>
+  {
+  auto events(state_t const &) -> std::vector<event_e>;
+  };
+
 struct with_neither_t : common_t<state_t, event_e>
   {
   static constexpr no_step_rules_t step_rules{};
@@ -154,6 +189,10 @@ static_assert(concepts::scalar_range<std::array<int, 1>>);
 static_assert(not concepts::scalar_range<std::array<state_t, 1>>);
 static_assert(not concepts::scalar_range<int>);
 
+static_assert(concepts::unordered_range<std::unordered_set<int>>);
+static_assert(not concepts::unordered_range<std::vector<int>>);
+static_assert(not concepts::unordered_range<int>);
+
 static_assert(concepts::own_hash<own_hash_t>);
 static_assert(not concepts::own_hash<state_t>);
 
@@ -183,6 +222,12 @@ static_assert(not concepts::printable<state_t>);
 static_assert(concepts::outcome<event_e>);
 static_assert(not concepts::outcome<state_without_equality_t>);
 
+static_assert(concepts::enum_without_gaps<event_e>);
+static_assert(not concepts::enum_without_gaps<unbounded_e>);
+static_assert(not concepts::enum_without_gaps<bool_e>);
+static_assert(not concepts::enum_without_gaps<full_e>);
+static_assert(not concepts::enum_without_gaps<with_gap_e>);
+
 static_assert(concepts::event_with_kind<event_with_parameter_t>);
 static_assert(not concepts::event_with_kind<state_t>);
 
@@ -194,6 +239,16 @@ static_assert(concepts::has_possible<with_possible_t<state_t>>);
 static_assert(not concepts::has_possible<with_events_t>);
 static_assert(concepts::has_events<with_events_t>);
 static_assert(not concepts::has_events<with_possible_t<state_t>>);
+
+static_assert(concepts::calls_possible<with_unused_possible_t>);
+static_assert(not concepts::calls_possible<with_events_t>);
+static_assert(concepts::calls_events<with_changing_events_t>);
+static_assert(not concepts::calls_events<with_possible_t<state_t>>);
+
+static_assert(concepts::one_source_of_events<with_possible_t<state_t>>);
+static_assert(concepts::one_source_of_events<with_events_t>);
+static_assert(not concepts::one_source_of_events<with_unused_possible_t>);
+static_assert(not concepts::one_source_of_events<with_changing_events_t>);
 
 static_assert(concepts::rule_for<state_rule_t<state_t>, state_t>);
 static_assert(not concepts::rule_for<state_rule_t<state_t>, state_t, state_t>);
@@ -212,6 +267,8 @@ static_assert(not concepts::state<state_without_hash_t>);
 static_assert(concepts::event<event_e>);
 static_assert(concepts::event<event_with_parameter_t>);
 static_assert(not concepts::event<unbounded_e>);
+static_assert(not concepts::event<bool_e>);
+static_assert(not concepts::event<with_gap_e>);
 static_assert(not concepts::event<state_t>);
 
 static_assert(concepts::model<with_possible_t<state_t>>);
@@ -219,6 +276,8 @@ static_assert(concepts::model<with_events_t>);
 static_assert(not concepts::model<with_possible_t<state_without_equality_t>>);
 static_assert(not concepts::model<with_possible_t<state_without_hash_t>>);
 static_assert(not concepts::model<with_both_t>);
+static_assert(not concepts::model<with_unused_possible_t>);
+static_assert(not concepts::model<with_changing_events_t>);
 static_assert(not concepts::model<with_neither_t>);
 static_assert(not concepts::model<without_step_rules_t>);
 static_assert(not concepts::model<with_wrong_step_rules_t>);

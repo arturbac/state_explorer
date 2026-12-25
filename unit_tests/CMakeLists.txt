@@ -13,6 +13,7 @@ add_state_explorer_test(concepts_ut.cc)
 add_state_explorer_test(errors_ut.cc)
 add_state_explorer_test(explore_ut.cc)
 add_state_explorer_test(login_race_ut.cc)
+add_state_explorer_test(readme_ut.cc)
 add_state_explorer_test(reflect_ut.cc)
 
 # A broken rule must stop the compilation and the message must name the rule and the events. The compiler is called

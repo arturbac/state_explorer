@@ -23,9 +23,6 @@ CheckOptions:
     value: '_'
   - key: readability-identifier-naming.ConstantCase
     value: 'lower_case'
-  # Member variables should end with '_'
-  - key: readability-identifier-naming.MemberSuffix
-    value: '_'
   # Macros should be UPPER_CASE
   - key: readability-identifier-naming.MacroDefinitionCase
     value: 'UPPER_CASE'

@@ -1,14 +1,19 @@
 #pragma once
 
 #include <state_explorer/rules.h>
+#include <simple_enum/ranges_views.hpp>
 #include <simple_enum/simple_enum.hpp>
 #include <boost/container_hash/hash.hpp>
+#include <boost/container_hash/is_unordered_range.hpp>
+#include <algorithm>
 #include <concepts>
 #include <cstddef>
 #include <format>
+#include <limits>
 #include <optional>
 #include <ranges>
 #include <type_traits>
+#include <utility>
 
 namespace state_explorer::concepts
   {
@@ -18,6 +23,10 @@ concept structure = std::is_class_v<type> and std::is_aggregate_v<type> and not 
 
 template<typename type>
 concept scalar_range = std::ranges::input_range<type> and std::is_scalar_v<std::ranges::range_value_t<type>>;
+
+/// Equal values can give their elements in a different order.
+template<typename type>
+concept unordered_range = std::ranges::input_range<type> and boost::container_hash::is_unordered_range<type>::value;
 
 template<typename type>
 concept own_hash = requires(type const & value) {
@@ -61,20 +70,42 @@ concept state = std::copyable<type> and std::equality_comparable<type> and hasha
 template<typename type>
 concept outcome = std::copyable<type> and std::equality_comparable<type> and reportable<type>;
 
-/// An event with parameters names its kind; the kind is a bounded enum, so the list of kinds is complete.
+namespace detail
+  {
+  /// The view of simple_enum counts from the first value to one after the last: the last value must have a successor in
+  /// the underlying type, and a gap would give a value that is not in the enum.
+  template<simple_enum::bounded_enum type>
+  consteval auto lists_every_value() -> bool
+    {
+    using underlying_t = std::underlying_type_t<type>;
+    if(std::to_underlying(simple_enum::limits::max<type>()) == std::numeric_limits<underlying_t>::max())
+      return false;
+    return std::ranges::all_of(
+      simple_enum::enum_enumerations<type>(),
+      [](type value) -> bool { return not simple_enum::enum_name(value).empty(); }
+    );
+    }
+  }  // namespace detail
+
+/// A bounded enum whose values can be listed: without gaps, and the last one is not the largest value of the underlying
+/// type, so the type is not `bool`.
+template<typename type>
+concept enum_without_gaps = simple_enum::bounded_enum<type> and detail::lists_every_value<type>();
+
+/// An event with parameters names its kind; the kind is an enum without gaps, so the list of kinds is complete.
 template<typename type>
 concept event_with_kind
-  = requires(type const & event) { requires simple_enum::bounded_enum<std::remove_cvref_t<decltype(event.kind())>>; };
+  = requires(type const & event) { requires enum_without_gaps<std::remove_cvref_t<decltype(event.kind())>>; };
 
 template<typename type>
-concept event = std::copyable<type> and reportable<type> and (simple_enum::bounded_enum<type> or event_with_kind<type>);
+concept event = std::copyable<type> and reportable<type> and (enum_without_gaps<type> or event_with_kind<type>);
 
 template<typename range, typename value>
 concept range_of = std::ranges::input_range<range> and std::same_as<std::ranges::range_value_t<range>, value>;
 
 /// The events are all values of the enum, narrowed by `possible`.
 template<typename type>
-concept has_possible = simple_enum::bounded_enum<typename type::event_t>
+concept has_possible = enum_without_gaps<typename type::event_t>
                        and requires(type const & model, type::state_t const & state, type::event_t const & event) {
                              { model.possible(state, event) } -> std::same_as<bool>;
                            };
@@ -84,6 +115,20 @@ template<typename type>
 concept has_events = requires(type const & model, type::state_t const & state) {
   { model.events(state) } -> range_of<typename type::event_t>;
 };
+
+/// The model has a function `possible`, also one that the tool cannot use.
+template<typename type>
+concept calls_possible
+  = requires(type & model, type::state_t & state, type::event_t & event) { model.possible(state, event); };
+
+/// The model has a function `events`, also one that the tool cannot use.
+template<typename type>
+concept calls_events = requires(type & model, type::state_t & state) { model.events(state); };
+
+/// Exactly one of the two functions: a second one would be passed over without a word.
+template<typename type>
+concept one_source_of_events
+  = (has_possible<type> and not calls_events<type>) or (has_events<type> and not calls_possible<type>);
 
 /// A rule whose predicates take these arguments.
 template<typename rule_type, typename... argument_types>
@@ -100,7 +145,7 @@ concept step_rules_of
 template<typename type>
 concept model
   = state<typename type::state_t> and event<typename type::event_t> and outcome<typename type::outcome_t>
-    and (has_possible<type> != has_events<type>)
+    and one_source_of_events<type>
     and requires(type const & model, type::state_t const & state, type::event_t const & event) {
           { model.initial_states() } -> range_of<typename type::state_t>;
             { model.step(state, event) } -> std::same_as<step_t<typename type::state_t, typename type::outcome_t>>;

@@ -158,6 +158,13 @@ struct without_initial_states_t : model_t
   static auto initial_states() -> std::array<state_t, 0> { return {}; }
   };
 
+/// A defect at the end of a lease needs one step from the second initial state and two steps from the first one.
+struct two_initial_states_t : model_t
+  {
+  static auto initial_states() -> std::array<state_t, 2>
+    { return {state_t{.phase = phase_e::free}, state_t{.phase = phase_e::held}}; }
+  };
+
 /// One event and then nothing.
 struct ending_t : model_t
   {
@@ -397,6 +404,24 @@ constexpr auto make_held{
   { return subject_t<right_code_t>{registry_t{.lease = lease_t{.owner = 1, .deadline = registry_t::duration}}}; }
 };
 
+/// The code begins with a lease when the state of the model has one.
+constexpr auto make_from_phase{
+  [](state_t state) -> subject_t<loses_effect_t>
+  {
+    if(state.phase == phase_e::free)
+      return subject_t<loses_effect_t>{registry_t{}};
+    return subject_t<loses_effect_t>{registry_t{.lease = lease_t{.owner = 1, .deadline = registry_t::duration}}};
+  }
+};
+
+/// One step, and it begins in the second initial state.
+[[nodiscard]]
+auto comes_from_second_state(state_explorer::comparison_report_t<two_initial_states_t> const & report) -> bool
+  {
+  return report.difference.has_value() and report.difference->trace.initial_state.phase == phase_e::held
+         and report.difference->trace.steps.size() == 1U;
+  }
+
 /// Tells whether the difference comes after exactly these events.
 [[nodiscard]]
 auto differs_after(report_t const & report, std::vector<event_e> const & events) -> bool
@@ -477,6 +502,14 @@ suite<"compare_paths"> const compare_paths_suite{
       auto const * const values{std::get_if<observation_values_t>(&report->difference->values)};
       expect(fatal(values != nullptr)) << to_text(*report);
       expect(not values->model.held and values->code.held) << to_text(*report);
+      expect(to_text(*report).starts_with("DIFFERENCE: observation\n")) << to_text(*report);
+    };
+
+    "the shortest difference comes from the second initial state"_test = [] -> void
+    {
+      auto const report{compare_paths(two_initial_states_t{}, make_from_phase, three_steps)};
+      expect(fatal(report.has_value())) << "an error instead of a report";
+      expect(comes_from_second_state(*report)) << to_text(*report);
     };
 
     "a different initial observation"_test = [] -> void
@@ -559,6 +592,22 @@ static_assert(state_explorer::detail::verdict_of(true, true) == comparison_e::di
 suite<"compare_transitions"> const compare_transitions_suite{
   [] -> void
   {
+    "the shortest difference comes from the second initial state"_test = [] -> void
+    {
+      auto const report{compare_transitions(two_initial_states_t{}, make_from_phase, wide)};
+      expect(fatal(report.has_value())) << "an error instead of a report";
+      expect(comes_from_second_state(*report)) << to_text(*report);
+    };
+
+    "more initial states than the limit"_test = [] -> void
+    {
+      auto const report{
+        compare_transitions(two_initial_states_t{}, make_from_phase, {.max_states = 1, .max_depth = 0})
+      };
+      expect(fatal(report.has_value())) << "an error instead of a report";
+      expect(to_text(*report).starts_with("MATCH BOUNDED: max_states 1\n")) << to_text(*report);
+    };
+
     "P3: a defect that needs three steps"_test = [] -> void
     {
       auto const report{compare_transitions(model_t{}, make_subject<ignores_deadline_t>, wide)};

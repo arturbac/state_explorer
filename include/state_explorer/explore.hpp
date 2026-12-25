@@ -1,12 +1,11 @@
 #pragma once
 
 #include <state_explorer/detail/explorer.hpp>
+#include <state_explorer/detail/rule_check.hpp>
 #include <state_explorer/errors.h>
 #include <state_explorer/report.h>
 #include <algorithm>
-#include <concepts>
 #include <new>
-#include <type_traits>
 
 namespace state_explorer
   {
@@ -24,12 +23,12 @@ namespace detail
          model.state_rules, [](state_rule_t<state_t> const & rule) -> bool { return rule.holds != nullptr; }
        ))
       return false;
-    if constexpr(std::same_as<std::remove_cvref_t<decltype(model.step_rules)>, no_step_rules_t>)
-      return true;
-    else
+    if constexpr(has_step_rules<model_type>)
       return std::ranges::all_of(
         model.step_rules, [](step_rule_type const & rule) -> bool { return rule.holds != nullptr; }
       );
+    else
+      return true;
     }
   }  // namespace detail
 

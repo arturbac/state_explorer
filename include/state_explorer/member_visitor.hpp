@@ -1,6 +1,7 @@
 #pragma once
 
 #include <state_explorer/concepts.h>
+#include <glaze/reflection/get_name.hpp>
 #include <glaze/reflection/to_tuple.hpp>
 #include <concepts>
 #include <cstddef>
@@ -28,5 +29,5 @@ namespace detail
 template<typename function_type, typename type>
 concept member_visitor
   = structure<type>
-    and detail::visits_members<function_type, type>(std::make_index_sequence<glz::detail::count_members<type>>{});
+    and detail::visits_members<function_type, type>(std::make_index_sequence<glz::member_names<type>.size()>{});
   }  // namespace state_explorer::concepts

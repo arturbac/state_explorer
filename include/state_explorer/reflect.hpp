@@ -63,6 +63,14 @@ auto hash_of(type const & value) -> std::size_t
       boost::hash_combine(seed, hash_of(*value));
     return seed;
     }
+  else if constexpr(concepts::unordered_range<type> and not concepts::scalar_range<type>)
+    {
+    auto const hashes{
+      value
+      | std::views::transform([](concepts::hashable auto const & element) -> std::size_t { return hash_of(element); })
+    };
+    return boost::hash_unordered_range(hashes.begin(), hashes.end());
+    }
   else if constexpr(std::ranges::input_range<type> and not concepts::scalar_range<type>)
     {
     std::size_t seed{};
@@ -72,6 +80,21 @@ auto hash_of(type const & value) -> std::size_t
     }
   else
     return boost::hash<type>{}(value);
+  }
+
+template<concepts::reportable type>
+void append_text(text_buffer_t & buffer, type const & value);
+
+/// `name=value`, a structure without an own formatter in braces. std::bad_alloc goes to the caller.
+template<concepts::reportable member_type>
+void append_member(text_buffer_t & buffer, std::string_view name, member_type const & member)
+  {
+  constexpr bool in_braces{concepts::structure<member_type> and not concepts::printable<member_type>};
+  buffer.text += name;
+  buffer.text += in_braces ? "={" : "=";
+  append_text(buffer, member);
+  if(in_braces)
+    buffer.text += '}';
   }
 
 /// The name of an enum value, the own formatter of a structure, its members, the value of an optional or `none`,
@@ -87,19 +110,10 @@ void append_text(text_buffer_t & buffer, type const & value)
     std::string_view separator{};
     for_each_member(
       value,
-      [&buffer, &separator]<concepts::reportable member_type>(std::string_view name, member_type const & member) -> void
+      [&buffer, &separator](std::string_view name, concepts::reportable auto const & member) -> void
       {
         buffer.text += separator;
-        buffer.text += name;
-        buffer.text += '=';
-        if constexpr(concepts::structure<member_type> and not concepts::printable<member_type>)
-          {
-          buffer.text += '{';
-          append_text(buffer, member);
-          buffer.text += '}';
-          }
-        else
-          append_text(buffer, member);
+        append_member(buffer, name, member);
         separator = " ";
       }
     );
