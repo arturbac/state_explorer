@@ -183,10 +183,13 @@ is made of, shows what is missing.
 | `state_rules` | rules for every state: `name`, `applies`, `holds` |
 | `step_rules` | rules for every step (before, event, outcome, after), or `no_step_rules_t` |
 
-- Every enum needs `adl_enum_bounds` of simple_enum: the list of its values is then complete. The enum of the events has no
-  gaps between its values, and its last value is not the largest one of the underlying type, so the type is not `bool`;
-  another enum does not compile.
-- A model has `possible` or `events`, not both.
+- Every enum needs `adl_enum_bounds` of simple_enum with its first and its last value. The tool does not see a value outside
+  these bounds: such an event is never tried and the report does not name it. Correct the bounds with every new value.
+- The enum of the events has no gaps between its values, and its last value is not the largest one of the underlying type,
+  so the type is not `bool`; another enum does not compile. Give it an underlying type, for example
+  `enum struct event_e : uint8_t`, and do not put it in an anonymous namespace.
+- A model has `possible` or `events`, not both: a member with the name of the other one, also a private one or one with other
+  arguments, does not compile. In a `final` model the tool finds only a function that it can call.
 - The tool reads the members of a structure by reflection: a new member enters the hash and the report by itself. The type
   must be an aggregate without base classes and must not be in an anonymous namespace.
 - An own `hash_value` or `std::formatter` of a type comes before the reflection.

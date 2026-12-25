@@ -133,7 +133,7 @@ auto explorer_t<model_type>::take_step(entry_t const & entry, event_t const & ev
   // Every transition is checked, also one to a known state.
   if constexpr(has_step_rules<model_type>)
     for(auto && [rule, use]: std::views::zip(model_->step_rules, step_rule_uses_))
-      if(is_broken(rule, use.uses, entry.first, event, result.outcome, result.state))
+      if(is_broken(rule, use, entry.first, event, result.outcome, result.state))
         {
         stop(verdict_e::violation, use.name, search_.trace_to(*model_, entry, event));
         return false;
@@ -147,7 +147,7 @@ auto explorer_t<model_type>::check(visit_t const & visit) -> bool
   if(visit.result != visit_e::added)
     return visit.result != visit_e::beyond_states;
   for(auto && [rule, use]: std::views::zip(model_->state_rules, state_rule_uses_))
-    if(is_broken(rule, use.uses, visit.entry->first))
+    if(is_broken(rule, use, visit.entry->first))
       {
       stop(verdict_e::violation, use.name, search_.trace_to(*model_, *visit.entry, std::nullopt));
       return false;

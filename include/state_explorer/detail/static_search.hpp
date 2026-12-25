@@ -167,7 +167,7 @@ private:
     // Every transition is checked, also one to a known state.
     if constexpr(has_step_rules<model_type>)
       for(auto && [rule, count]: std::views::zip(model_->step_rules, step_rule_counts_))
-        if(is_broken(rule, count.uses, state, event, next.outcome, next.state))
+        if(is_broken(rule, count, state, event, next.outcome, next.state))
           {
           result_.events = events_to(current);
           result_.events.emplace_back(kind_of(event));
@@ -193,7 +193,7 @@ private:
       return stop(finding_e::max_states_reached, {});
     nodes_.emplace_back(node);
     for(auto && [rule, count]: std::views::zip(model_->state_rules, state_rule_counts_))
-      if(is_broken(rule, count.uses, node.state))
+      if(is_broken(rule, count, node.state))
         {
         result_.events = events_to(nodes_.size() - 1U);
         return stop(finding_e::violation, rule.name);

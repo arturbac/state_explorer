@@ -2,7 +2,6 @@
 
 #include <state_explorer/concepts.h>
 #include <concepts>
-#include <cstddef>
 #include <type_traits>
 
 // What a rule means, in one place for `explore` and for the search by the compiler.
@@ -14,13 +13,13 @@ inline constexpr bool has_step_rules{
 };
 
 /// Counts the use of a rule that applies and tells whether the rule is broken.
-template<typename... argument_types, concepts::rule_for<argument_types...> rule_type>
+template<typename... argument_types, concepts::rule_for<argument_types...> rule_type, concepts::counts_uses count_type>
 [[nodiscard]]
-constexpr auto is_broken(rule_type const & rule, std::size_t & uses, argument_types const &... arguments) -> bool
+constexpr auto is_broken(rule_type const & rule, count_type & count, argument_types const &... arguments) -> bool
   {
   if(rule.applies != nullptr and not rule.applies(arguments...))
     return false;
-  ++uses;
+  ++count.uses;
   return not rule.holds(arguments...);
   }
   }  // namespace state_explorer::detail
