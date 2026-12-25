@@ -1,0 +1,3 @@
+# Every test program registers its suites as global objects of ut-ext; the constructor of a suite may throw.
+InheritParentConfig: true
+Checks: '-bugprone-throwing-static-initialization,-cert-err58-cpp'
