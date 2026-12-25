@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
+#include <memory>
 #include <print>
 #include <span>
 #include <string_view>
@@ -138,8 +139,9 @@ namespace
       auto const size{simple_enum::enum_cast<state_size_e>(std::string_view{arguments.subspan(1).front()})};
       std::string_view const text{arguments.back()};
       std::size_t active{};
-      auto const [end, error]{std::from_chars(text.begin(), text.end(), active)};
-      if(size and error == std::errc{} and end == text.end() and active >= 1U and active <= counters::max_counters)
+      char const * const text_end{std::to_address(text.end())};
+      auto const [end, error]{std::from_chars(std::to_address(text.begin()), text_end, active)};
+      if(size and error == std::errc{} and end == text_end and active >= 1U and active <= counters::max_counters)
         return *size == state_size_e::small ? measure<0>(active) : measure<large_history>(active);
       }
     std::println(stderr, "usage: explore_benchmark small|large N, N counters from 1 to {}", counters::max_counters);

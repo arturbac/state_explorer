@@ -1,12 +1,17 @@
 #include <state_explorer/reflect.hpp>
 #include <boost/ut.hpp>
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <format>
+#include <map>
 #include <optional>
+#include <ranges>
 #include <set>
 #include <string>
 #include <string_view>
+#include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 // The types are outside of an anonymous namespace: the reflection of glaze needs external names.
@@ -84,6 +89,29 @@ struct limits_t
   std::string name;
   std::vector<int> numbers;
   std::optional<single_t> deadline;
+  };
+
+struct unordered_t
+  {
+  std::unordered_set<std::string> names;
+  std::unordered_map<int, int> amounts;
+
+  auto operator==(unordered_t const &) const -> bool = default;
+  };
+
+struct item_t
+  {
+  int value;
+
+  auto operator==(item_t const &) const -> bool = default;
+  };
+
+struct maps_t
+  {
+  std::unordered_map<int, item_t> unordered;
+  std::map<int, item_t> ordered;
+
+  auto operator==(maps_t const &) const -> bool = default;
   };
 
 struct empty_t
@@ -182,6 +210,56 @@ suite<"reflect"> const reflect_suite{
       expect(text_of(empty) == "name= numbers=[] deadline=none") << text_of(empty);
       expect(text_of(full) == "name=a b numbers=[1] deadline=value=0") << text_of(full);
       expect(hash_of(full) != hash_of(without_deadline)) << "an empty optional equals the value 0";
+    };
+
+    "equal unordered containers filled in another order"_test = [] -> void
+    {
+      unordered_t first{};
+      unordered_t second{};
+      constexpr std::array numbers{1, 2, 3, 4, 5};
+      for(int const number: numbers)
+        {
+        first.names.emplace(std::format("name {}", number));
+        first.amounts.emplace(number, number);
+        }
+      for(int const number: numbers | std::views::reverse)
+        {
+        second.names.emplace(std::format("name {}", number));
+        second.amounts.emplace(number, number);
+        }
+      expect(fatal(first == second)) << "the containers differ";
+      expect(not std::ranges::equal(first.names, second.names)) << "the same order, the test checks nothing";
+      expect(hash_of(first) == hash_of(second)) << "equal values have different hashes";
+      second.amounts.at(1) = 2;
+      expect(hash_of(first) != hash_of(second)) << "an element is not hashed";
+    };
+
+    "maps with structures"_test = [] -> void
+    {
+      maps_t const first{.unordered = {{1, {.value = 1}}, {2, {.value = 2}}}, .ordered = {{1, {.value = 1}}}};
+      maps_t const second{.unordered = {{2, {.value = 2}}, {1, {.value = 1}}}, .ordered = {{1, {.value = 1}}}};
+      expect(fatal(first == second)) << "the maps differ";
+      expect(hash_of(first) == hash_of(second)) << "equal values have different hashes";
+      maps_t other_unordered{first};
+      other_unordered.unordered.at(1).value = 3;
+      expect(hash_of(first) != hash_of(other_unordered)) << "a structure in the unordered map is not hashed";
+      maps_t other_ordered{first};
+      other_ordered.ordered.at(1).value = 3;
+      expect(hash_of(first) != hash_of(other_ordered)) << "a structure in the ordered map is not hashed";
+      expect(hash_of(std::map<int, item_t>{{1, {.value = 2}}}) != hash_of(std::map<int, item_t>{{2, {.value = 2}}}))
+        << "the key is not hashed";
+    };
+
+    "text of maps"_test = [] -> void
+    {
+      maps_t const value{.unordered = {{1, {.value = 2}}}, .ordered = {{1, {.value = 2}}, {3, {.value = 4}}}};
+      expect(text_of(value) == "unordered=[(1, {value=2})] ordered=[(1, {value=2}), (3, {value=4})]") << text_of(value);
+      std::map<int, int> const numbers{{1, 2}};
+      expect(text_of(numbers) == "[(1, 2)]") << text_of(numbers);
+      std::map<int, own_text_t> const own_texts{{1, {.value = 2}}};
+      expect(text_of(own_texts) == "[(1, own text)]") << text_of(own_texts);
+      std::map<int, std::optional<item_t>> const optional_items{{1, std::nullopt}};
+      expect(text_of(optional_items) == "[(1, none)]") << text_of(optional_items);
     };
 
     "a structure without members"_test = [] -> void

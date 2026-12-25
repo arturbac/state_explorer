@@ -301,6 +301,29 @@ constexpr auto broken_after_limit() -> model_t
   return model;
   }
 
+/// With the depth 2 the step 2 -> 3 breaks the rule and leads to a new state beyond the limit.
+[[nodiscard]]
+constexpr auto broken_beyond_limit() -> model_t
+  {
+  return {
+    .initial = {0},
+    .final = {3},
+    .edges
+    = {{.from = 0, .to = 1, .event = event_e::a}, {.from = 1, .to = 2, .event = event_e::a}, {.from = 2, .to = 3, .event = event_e::b}},
+    .state_rules = {},
+    .step_rules = {no_return()}
+  };
+  }
+
+/// More initial states than the limit `few_states`.
+[[nodiscard]]
+constexpr auto four_initial() -> model_t
+  { return {.initial = {0, 1, 2, 3}, .final = {0, 1, 2, 3}, .edges = {}}; }
+
+[[nodiscard]]
+constexpr auto repeated_initial() -> model_t
+  { return {.initial = {0, 0}, .final = {0}, .edges = {}, .state_rules = {kept()}}; }
+
 /// With the depth 2 the step 3 -> 4 is beyond the limit, and only then the state `dead` has no event.
 [[nodiscard]]
 constexpr auto dead_end_after_limit() -> model_t
@@ -456,6 +479,10 @@ static_assert(is_text<without_initial, wide>("no initial states"));
 static_assert(is_text<ring, static_check_test::ring_size>(""));
 static_assert(is_text<ring, static_check_test::both_small>("bounded: max_depth 2"));
 static_assert(is_text<broken_after_limit, static_check_test::small_depth>("violation: no return; events: a -> a -> b"));
+static_assert(
+  is_text<broken_beyond_limit, static_check_test::small_depth>("violation: no return; events: a -> a -> b")
+);
+static_assert(is_text<four_initial, static_check_test::few_states>("bounded: max_states 3"));
 static_assert(is_text<dead_end_after_limit, static_check_test::small_depth>("deadlock; events: b -> a"));
 static_assert(is_text<limited_counter, wide>("violation: below the last; events: a -> b"));
 static_assert(is_text<both_rules_broken, wide>("violation: no return; events: b"));
@@ -491,6 +518,8 @@ suite<"explore"> const explore_suite{
       expect(smaller->states == 3_ul) << to_text(*smaller);
       expect(fatal(smaller->limit.has_value())) << "no limit";
       expect(smaller->limit->limit == limit_e::max_states and smaller->limit->value == 3_ul) << to_text(*smaller);
+      expect(to_text(*equal).starts_with("COMPLETE\n")) << to_text(*equal);
+      expect(to_text(*smaller).starts_with("BOUNDED: max_states 3\n")) << to_text(*smaller);
     };
 
     "P6: a limit of depth equal to the model and smaller by one"_test = [] -> void
@@ -504,6 +533,7 @@ suite<"explore"> const explore_suite{
       expect(smaller->states == 3_ul and smaller->transitions == 3_ul) << to_text(*smaller);
       expect(fatal(smaller->limit.has_value())) << "no limit";
       expect(smaller->limit->limit == limit_e::max_depth and smaller->limit->value == 2_ul) << to_text(*smaller);
+      expect(to_text(*smaller).starts_with("BOUNDED: max_depth 2\n")) << to_text(*smaller);
     };
 
     "P7: a state without an event, not final and final"_test = [] -> void
@@ -516,6 +546,7 @@ suite<"explore"> const explore_suite{
       expect(deadlock->verdict == verdict_e::deadlock) << to_text(*deadlock);
       expect(fatal(deadlock->trace.has_value())) << "no trace";
       expect(deadlock->trace->steps.size() == 1_ul) << to_text(*deadlock);
+      expect(to_text(*deadlock).starts_with("DEADLOCK\n")) << to_text(*deadlock);
       expect(complete->verdict == verdict_e::complete) << to_text(*complete);
       expect(not complete->trace.has_value()) << to_text(*complete);
     };
@@ -569,6 +600,11 @@ suite<"explore"> const explore_suite{
       expect(report->verdict == verdict_e::complete) << to_text(*report);
       expect(to_text(*report).contains("WARNING: rule \"idle\": applied in 0 states, it checked nothing\n"))
         << to_text(*report);
+      auto const bounded{explore(model, {.max_states = 1'000, .max_depth = 2})};
+      expect(fatal(bounded.has_value())) << "an error instead of a report";
+      expect(to_text(*bounded).contains(
+        "WARNING: rule \"idle\": applied in 0 states of the explored part, it checked nothing\n"
+      )) << to_text(*bounded);
     };
 
     "P15: a violation reachable only from the second initial state"_test = [] -> void
@@ -584,6 +620,22 @@ suite<"explore"> const explore_suite{
       expect(report->verdict == verdict_e::violation) << to_text(*report);
       expect(fatal(report->trace.has_value())) << "no trace";
       expect(report->trace->initial_state.id == 1_i) << to_text(*report);
+    };
+
+    "more initial states than the limit"_test = [] -> void
+    {
+      auto const report{explore(four_initial(), {.max_states = 3, .max_depth = 100})};
+      expect(fatal(report.has_value())) << "an error instead of a report";
+      expect(report->verdict == verdict_e::bounded and report->states == 3_ul) << to_text(*report);
+    };
+
+    "the rules see a repeated initial state once"_test = [] -> void
+    {
+      auto const report{explore(repeated_initial(), wide)};
+      expect(fatal(report.has_value())) << "an error instead of a report";
+      expect(report->verdict == verdict_e::complete and report->states == 1_ul) << to_text(*report);
+      expect(fatal(report->rule_uses.size() == 1_ul)) << to_text(*report);
+      expect(report->rule_uses.front().uses == 1_ul) << to_text(*report);
     };
 
     "P16: a violation in the initial state"_test = [] -> void
@@ -673,6 +725,9 @@ suite<"explore"> const explore_suite{
         counter,
         limited_counter,
         broken_after_limit,
+        broken_beyond_limit,
+        four_initial,
+        repeated_initial,
         dead_end_after_limit,
         both_rules_broken,
         second_state_rule_broken,

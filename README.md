@@ -70,8 +70,8 @@ consteval auto adl_enum_bounds(outcome_e) { return simple_enum::adl_info{outcome
 
 struct client_t
   {
-  phase_e phase;
   int read;
+  phase_e phase;
 
   auto operator==(client_t const &) const -> bool = default;
   };
@@ -94,7 +94,7 @@ struct model_t
 
   static auto initial_states() -> std::array<state_t, 1>
     {
-    constexpr client_t client{.phase = phase_e::before_read, .read = 0};
+    constexpr client_t client{.read = 0, .phase = phase_e::before_read};
     return {state_t{.a = client, .b = client, .counter = 0}};
     }
 
@@ -114,12 +114,12 @@ struct model_t
     {
     switch(event)
       {
-      case event_e::a_reads: state.a = {.phase = phase_e::before_write, .read = state.counter}; break;
+      case event_e::a_reads: state.a = {.read = state.counter, .phase = phase_e::before_write}; break;
       case event_e::a_writes:
         state.a.phase = phase_e::finished;
         state.counter = state.a.read + 1;
         break;
-      case event_e::b_reads: state.b = {.phase = phase_e::before_write, .read = state.counter}; break;
+      case event_e::b_reads: state.b = {.read = state.counter, .phase = phase_e::before_write}; break;
       case event_e::b_writes:
         state.b.phase = phase_e::finished;
         state.counter = state.b.read + 1;
@@ -157,11 +157,11 @@ auto main() -> int
 ```text
 VIOLATION: no update is lost
 states 12, transitions 12, depth 4
-  0                    a={phase=before_read read=0}  b={phase=before_read read=0}  counter=0
-  1  a_reads  -> done  a={phase=before_write read=0} b={phase=before_read read=0}  counter=0
-  2  b_reads  -> done  a={phase=before_write read=0} b={phase=before_write read=0} counter=0
-  3  a_writes -> done  a={phase=finished read=0}     b={phase=before_write read=0} counter=1
-  4  b_writes -> done  a={phase=finished read=0}     b={phase=finished read=0}     counter=1
+  0                    a={read=0 phase=before_read}  b={read=0 phase=before_read}  counter=0
+  1  a_reads  -> done  a={read=0 phase=before_write} b={read=0 phase=before_read}  counter=0
+  2  b_reads  -> done  a={read=0 phase=before_write} b={read=0 phase=before_write} counter=0
+  3  a_writes -> done  a={read=0 phase=finished}     b={read=0 phase=before_write} counter=1
+  4  b_writes -> done  a={read=0 phase=finished}     b={read=0 phase=finished}     counter=1
 rule "no update is lost": applied in 2 states
 ```
 
@@ -183,7 +183,13 @@ is made of, shows what is missing.
 | `state_rules` | rules for every state: `name`, `applies`, `holds` |
 | `step_rules` | rules for every step (before, event, outcome, after), or `no_step_rules_t` |
 
-- Every enum needs `adl_enum_bounds` of simple_enum: the list of its values is then complete.
+- Every enum needs `adl_enum_bounds` of simple_enum with its first and its last value. The tool does not see a value outside
+  these bounds: such an event is never tried and the report does not name it. Correct the bounds with every new value.
+- The enum of the events has no gaps between its values, and its last value is not the largest one of the underlying type,
+  so the type is not `bool`; another enum does not compile. Give it an underlying type, for example
+  `enum struct event_e : uint8_t`, and do not put it in an anonymous namespace.
+- A model has `possible` or `events`, not both: a member with the name of the other one, also a private one or one with other
+  arguments, does not compile. In a `final` model the tool finds only a function that it can call.
 - The tool reads the members of a structure by reflection: a new member enters the hash and the report by itself. The type
   must be an aggregate without base classes and must not be in an anonymous namespace.
 - An own `hash_value` or `std::formatter` of a type comes before the reflection.
@@ -250,8 +256,8 @@ z_close_session -> o_open_session
 
 ## How to compare a model with code
 
-The model adds `observation_t` and `observe(state)`: the part of the state that the code can show. A function makes the
-subject, the code under test, for an initial state:
+The functions are in `<state_explorer/compare.hpp>`. The model adds `observation_t` and `observe(state)`: the part of the
+state that the code can show. A function makes the subject, the code under test, for an initial state:
 
 ```cpp
 struct subject_t
@@ -272,6 +278,7 @@ compare_paths(model, make_subject, {.max_length = 6, .max_paths = 1'000'000});
   that depends on the way.
 - `compare_paths` takes every sequence of events up to `max_length`. It sees such a defect, but the number of sequences grows
   very fast, so keep `max_length` small.
+- `MATCH` of `compare_paths` covers the sequences up to `max_length`; it does not say whether the model has longer ones.
 - `MATCH` and `MATCH BOUNDED` give the number of transitions or paths without a difference. `DIFFERENCE` gives the value of
   the model, the value of the code and the sequence, which has the smallest length for the chosen function.
 - The comparison does not check the rules of the model; `explore` does.

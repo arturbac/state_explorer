@@ -1,15 +1,14 @@
 #pragma once
 
 #include <state_explorer/detail/events_of.hpp>
+#include <state_explorer/detail/rule_check.hpp>
 #include <state_explorer/report.h>
 #include <algorithm>
-#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <ranges>
 #include <string_view>
 #include <tuple>
-#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -62,10 +61,6 @@ public:
   using result_t = static_result_t<kind_t>;
 
 private:
-  static constexpr bool has_step_rules{
-    not std::same_as<std::remove_cvref_t<decltype(std::declval<model_type const &>().step_rules)>, no_step_rules_t>
-  };
-
   struct node_t
     {
     std::size_t parent;
@@ -114,7 +109,7 @@ private:
       return stop(finding_e::no_states_allowed, {});
     if(not prepare_rules(model_->state_rules, state_rule_counts_))
       return false;
-    if constexpr(has_step_rules)
+    if constexpr(has_step_rules<model_type>)
       return prepare_rules(model_->step_rules, step_rule_counts_);
     else
       return true;
@@ -170,7 +165,7 @@ private:
     {
     auto const next{model_->step(state, event)};
     // Every transition is checked, also one to a known state.
-    if constexpr(has_step_rules)
+    if constexpr(has_step_rules<model_type>)
       for(auto && [rule, count]: std::views::zip(model_->step_rules, step_rule_counts_))
         if(is_broken(rule, count, state, event, next.outcome, next.state))
           {
@@ -206,22 +201,11 @@ private:
     return true;
     }
 
-  template<typename... argument_types, concepts::rule_for<argument_types...> rule_type>
-  [[nodiscard]]
-  static constexpr auto is_broken(rule_type const & rule, rule_count_t & count, argument_types const &... arguments)
-    -> bool
-    {
-    if(rule.applies != nullptr and not rule.applies(arguments...))
-      return false;
-    ++count.uses;
-    return not rule.holds(arguments...);
-    }
-
   constexpr void find_unused_rule()
     {
     if(not are_used(model_->state_rules, state_rule_counts_))
       return;
-    if constexpr(has_step_rules)
+    if constexpr(has_step_rules<model_type>)
       std::ignore = are_used(model_->step_rules, step_rule_counts_);
     }
 

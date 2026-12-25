@@ -5,6 +5,7 @@
 #include <charconv>
 #include <cstddef>
 #include <limits>
+#include <memory>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -24,8 +25,8 @@ namespace detail
   constexpr void append_number(static_text_t & text, std::size_t number)
     {
     std::array<char, std::numeric_limits<std::size_t>::digits10 + 1> digits{};
-    auto const * const end{std::to_chars(digits.begin(), digits.end(), number).ptr};
-    text.append(std::string_view{digits.begin(), end});
+    auto const * const end{std::to_chars(digits.data(), std::to_address(digits.end()), number).ptr};
+    text.append(std::string_view{digits.data(), end});
     }
 
   template<simple_enum::bounded_enum kind_type>

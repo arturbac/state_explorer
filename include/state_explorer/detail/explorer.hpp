@@ -1,35 +1,23 @@
 #pragma once
 
 #include <state_explorer/detail/events_of.hpp>
+#include <state_explorer/detail/rule_check.hpp>
 #include <state_explorer/detail/state_search.hpp>
 #include <state_explorer/errors.h>
 #include <state_explorer/report.h>
 #include <simple_enum/ranges_views.hpp>
 #include <algorithm>
-#include <concepts>
 #include <cstddef>
 #include <iterator>
 #include <optional>
 #include <ranges>
 #include <string>
 #include <string_view>
-#include <type_traits>
 #include <utility>
 #include <vector>
 
 namespace state_explorer::detail
   {
-/// Counts the use of a rule that applies and tells whether the rule is broken.
-template<typename... argument_types, concepts::rule_for<argument_types...> rule_type>
-[[nodiscard]]
-auto is_broken(rule_type const & rule, rule_use_t & use, argument_types const &... arguments) -> bool
-  {
-  if(rule.applies != nullptr and not rule.applies(arguments...))
-    return false;
-  ++use.uses;
-  return not rule.holds(arguments...);
-  }
-
 /// One breadth-first exploration of a model: checks the rules and the deadlocks of the states that the search finds.
 /// Exceptions of the model and std::bad_alloc go to `explore`.
 template<concepts::model model_type>
@@ -92,7 +80,7 @@ explorer_t<model_type>::explorer_t(model_type const & model, limits_t limits) : 
   std::ranges::copy(simple_enum::enum_enumerations<event_kind_t<event_t>>(), std::back_inserter(kinds_not_seen_));
   for(auto const & rule: model.state_rules)
     state_rule_uses_.emplace_back(std::string{rule.name}, 0U, rule_scope_e::state);
-  if constexpr(not std::same_as<std::remove_cvref_t<decltype(model.step_rules)>, no_step_rules_t>)
+  if constexpr(has_step_rules<model_type>)
     for(auto const & rule: model.step_rules)
       step_rule_uses_.emplace_back(std::string{rule.name}, 0U, rule_scope_e::step);
   }
@@ -143,7 +131,7 @@ auto explorer_t<model_type>::take_step(entry_t const & entry, event_t const & ev
   std::erase(kinds_not_seen_, kind_of(event));
   auto const result{model_->step(entry.first, event)};
   // Every transition is checked, also one to a known state.
-  if constexpr(not std::same_as<std::remove_cvref_t<decltype(model_->step_rules)>, no_step_rules_t>)
+  if constexpr(has_step_rules<model_type>)
     for(auto && [rule, use]: std::views::zip(model_->step_rules, step_rule_uses_))
       if(is_broken(rule, use, entry.first, event, result.outcome, result.state))
         {
