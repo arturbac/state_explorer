@@ -108,4 +108,29 @@ concept model
               requires range_of<std::remove_cvref_t<decltype(model.state_rules)>, state_rule_t<typename type::state_t>>;
             requires step_rules_of<std::remove_cvref_t<decltype(model.step_rules)>, type>;
         };
+
+/// The part of a state that is compared with the code; it has the same needs as an outcome.
+template<typename type>
+concept observation = outcome<type>;
+
+/// A model that can be compared with code: it also says what is seen of a state.
+template<typename type>
+concept observed_model = model<type> and observation<typename type::observation_t>
+                         and requires(type const & model, type::state_t const & state) {
+                               { model.observe(state) } -> std::same_as<typename type::observation_t>;
+                             };
+
+/// The code under test behind the events of the model.
+template<typename type, typename model_type>
+concept subject_of = requires(type & subject, model_type::event_t const & event) {
+  { subject.apply(event) } -> std::same_as<typename model_type::outcome_t>;
+    { subject.observe() } -> std::same_as<typename model_type::observation_t>;
+};
+
+/// Makes a new subject from an initial state. A reference is refused: every sequence needs its own subject.
+template<typename type, typename model_type>
+concept subject_maker_for
+  = observed_model<model_type> and std::invocable<type const &, typename model_type::state_t const &>
+    and std::is_object_v<std::invoke_result_t<type const &, typename model_type::state_t const &>>
+    and subject_of<std::invoke_result_t<type const &, typename model_type::state_t const &>, model_type>;
   }  // namespace state_explorer::concepts

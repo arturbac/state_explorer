@@ -86,4 +86,19 @@ auto headline(verdict_e verdict, std::string_view broken_rule, std::optional<rea
     }
   std::unreachable();
   }
+
+auto headline(comparison_e verdict, std::optional<compared_e> different, std::optional<reached_limit_t> const & limit)
+  -> std::string
+  {
+  switch(verdict)
+    {
+    case comparison_e::match: return "MATCH";
+    case comparison_e::match_bounded:
+      return limit.has_value() ? std::format("MATCH BOUNDED: {} {}", simple_enum::enum_name(limit->limit), limit->value)
+                               : "MATCH BOUNDED";
+    case comparison_e::difference:
+      return different.has_value() ? std::format("DIFFERENCE: {}", simple_enum::enum_name(*different)) : "DIFFERENCE";
+    }
+  std::unreachable();
+  }
   }  // namespace state_explorer::detail

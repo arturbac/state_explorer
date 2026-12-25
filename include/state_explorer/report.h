@@ -25,10 +25,11 @@ consteval auto adl_enum_bounds(verdict_e) { return simple_enum::adl_info{verdict
 enum struct limit_e : uint8_t
   {
   max_states,
-  max_depth
+  max_depth,
+  max_paths
   };
 
-consteval auto adl_enum_bounds(limit_e) { return simple_enum::adl_info{limit_e::max_states, limit_e::max_depth}; }
+consteval auto adl_enum_bounds(limit_e) { return simple_enum::adl_info{limit_e::max_states, limit_e::max_paths}; }
 
 enum struct rule_scope_e : uint8_t
   {
@@ -78,7 +79,7 @@ struct trace_step_t
   {
   state_type state;
   event_type event;
-  outcome_type outcome;
+  outcome_type outcome;  // NOLINT(clang-diagnostic-padded): the model gives the types, no order fits all
   };
 
 /// The shortest sequence that leads to a violation or a deadlock.

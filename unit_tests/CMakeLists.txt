@@ -8,6 +8,7 @@ function(add_state_explorer_test source)
   set_tests_properties(${name} PROPERTIES WORKING_DIRECTORY ${directory})
 endfunction()
 
+add_state_explorer_test(compare_ut.cc)
 add_state_explorer_test(concepts_ut.cc)
 add_state_explorer_test(errors_ut.cc)
 add_state_explorer_test(explore_ut.cc)

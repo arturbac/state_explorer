@@ -1,5 +1,6 @@
 #pragma once
 
+#include <state_explorer/comparison.h>
 #include <state_explorer/reflect.hpp>
 #include <state_explorer/report.h>
 #include <cstddef>
@@ -10,6 +11,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace state_explorer
@@ -77,6 +79,11 @@ namespace detail
   [[nodiscard]]
   auto headline(verdict_e verdict, std::string_view broken_rule, std::optional<reached_limit_t> const & limit)
     -> std::string;
+
+  /// The first line of a comparison.
+  [[nodiscard]]
+  auto headline(comparison_e verdict, std::optional<compared_e> different, std::optional<reached_limit_t> const & limit)
+    -> std::string;
   }  // namespace detail
 
 /// The report for a person. std::bad_alloc goes to the caller.
@@ -106,6 +113,43 @@ auto to_text(report_t<model_type> const & report) -> std::string
     }
   for(rule_use_t const & use: report.rule_uses)
     detail::append_rule_use(buffer, use, report.verdict);
+  return std::move(buffer.text);
+  }
+
+/// The comparison for a person. The trace shows the steps of the model. std::bad_alloc goes to the caller.
+template<concepts::observed_model model_type>
+[[nodiscard]]
+auto to_text(comparison_report_t<model_type> const & report) -> std::string
+  {
+  std::optional<compared_e> different;
+  text_buffer_t values_text{};
+  if(report.difference.has_value())
+    std::visit(
+      [&different,
+       &values_text]<compared_e compared, concepts::outcome type>(values_t<compared, type> const & values) -> void
+      {
+        different = compared;
+        values_text.text += "model: ";
+        append_text(values_text, values.model);
+        values_text.text += "\ncode: ";
+        append_text(values_text, values.code);
+        values_text.text += '\n';
+      },
+      report.difference->values
+    );
+
+  text_buffer_t buffer{};
+  std::format_to(
+    std::back_inserter(buffer.text),
+    "{}\ncompared without a difference: {} {}, longest sequence {}\n{}",
+    detail::headline(report.verdict, different, report.limit),
+    report.compared,
+    simple_enum::enum_name(report.unit),
+    report.longest,
+    values_text.text
+  );
+  if(report.difference.has_value())
+    detail::append_table(buffer, detail::trace_table(report.difference->trace));
   return std::move(buffer.text);
   }
   }  // namespace state_explorer

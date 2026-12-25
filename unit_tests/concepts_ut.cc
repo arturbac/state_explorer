@@ -108,6 +108,36 @@ struct with_wrong_step_rules_t : without_step_rules_t
   static constexpr std::array<state_rule_t<state_t>, 0> step_rules{};
   };
 
+struct observed_t : with_possible_t<state_t>
+  {
+  using observation_t = int;
+
+  static auto observe(state_t const &) -> int;
+  };
+
+struct with_wrong_observation_t : with_possible_t<state_t>
+  {
+  using observation_t = int;
+
+  static auto observe(state_t const &) -> long;
+  };
+
+struct subject_t
+  {
+  auto apply(event_e) -> event_e;
+  [[nodiscard]]
+  auto observe() const -> int;
+  };
+
+struct subject_without_observation_t
+  {
+  auto apply(event_e) -> event_e;
+  };
+
+using maker_t = auto (*)(state_t const &) -> subject_t;
+using reference_maker_t = auto (*)(state_t const &) -> subject_t &;
+using maker_from_int_t = auto (*)(int) -> subject_t;
+
 struct own_hash_t
   {
   int value;
@@ -192,6 +222,21 @@ static_assert(not concepts::model<with_both_t>);
 static_assert(not concepts::model<with_neither_t>);
 static_assert(not concepts::model<without_step_rules_t>);
 static_assert(not concepts::model<with_wrong_step_rules_t>);
+
+static_assert(concepts::observation<int>);
+static_assert(not concepts::observation<state_without_equality_t>);
+
+static_assert(concepts::observed_model<observed_t>);
+static_assert(not concepts::observed_model<with_possible_t<state_t>>);
+static_assert(not concepts::observed_model<with_wrong_observation_t>);
+
+static_assert(concepts::subject_of<subject_t, observed_t>);
+static_assert(not concepts::subject_of<subject_without_observation_t, observed_t>);
+
+static_assert(concepts::subject_maker_for<maker_t, observed_t>);
+static_assert(not concepts::subject_maker_for<reference_maker_t, observed_t>);
+static_assert(not concepts::subject_maker_for<maker_from_int_t, observed_t>);
+static_assert(not concepts::subject_maker_for<maker_t, with_possible_t<state_t>>);
   }  // namespace concepts_ut
 
 auto main() -> int {}
