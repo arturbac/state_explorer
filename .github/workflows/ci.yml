@@ -82,5 +82,33 @@ jobs:
         path: /opt/cpm
         key: cpm-linux-${{ hashFiles('cmake/dependencies.cmake', 'cmake/get_cpm.cmake') }}
 
-    - name: ${{ matrix.preset }}
-      run: cmake --workflow --preset="${{ matrix.preset }}"
+    # The steps of the workflow preset one by one: each one has its log. The shell is bash with pipefail, so a failed
+    # program before tee fails the step.
+    - name: Configure ${{ matrix.preset }}
+      run: |
+        mkdir -p ci-logs
+        cmake --preset "${{ matrix.preset }}" 2>&1 | tee ci-logs/configure.log
+
+    - name: Build ${{ matrix.preset }}
+      run: cmake --build --preset "${{ matrix.preset }}" 2>&1 | tee ci-logs/build.log
+
+    - name: Test ${{ matrix.preset }}
+      run: ctest --preset "${{ matrix.preset }}" --output-junit "$PWD/ci-logs/ctest-junit.xml" 2>&1 | tee ci-logs/ctest.log
+
+    - name: Collect logs
+      if: always()
+      run: |
+        mkdir -p ci-logs
+        for f in CMakeCache.txt CMakeFiles/CMakeConfigureLog.yaml .ninja_log Testing/Temporary/LastTest.log; do
+          if [ -f "build/${{ matrix.preset }}/$f" ]; then cp "build/${{ matrix.preset }}/$f" "ci-logs/files_${f//\//_}"; fi
+        done
+
+    # Deleted after the merge of the pull request by ci-artifacts-cleanup.yml; a run of main leaves only the logs of a failure
+    - name: Upload logs
+      if: always() && (github.event_name == 'pull_request' || failure())
+      uses: actions/upload-artifact@v6
+      with:
+        name: ci-logs-clang-${{ matrix.version }}-${{ matrix.preset }}
+        path: ci-logs/
+        retention-days: 7
+        if-no-files-found: warn

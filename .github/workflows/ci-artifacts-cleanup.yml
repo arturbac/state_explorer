@@ -1,0 +1,40 @@
+name: CI artifacts cleanup
+
+# After a merge: deletes the artifacts of all pull_request runs of the merged branch. A pull request closed without a merge
+# and the runs of main keep theirs until retention-days of ci.yml.
+on:
+  pull_request:
+    types: [ closed ]
+
+permissions: {}
+
+jobs:
+  cleanup:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+    - name: Delete the artifacts of the merged branch
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REPOSITORY: ${{ github.repository }}
+        BRANCH: ${{ github.event.pull_request.head.ref }}
+      run: |
+        runs=$(gh api --method GET --paginate "repos/$REPOSITORY/actions/runs" -f event=pull_request -f branch="$BRANCH" \
+          -F per_page=100 --jq '.workflow_runs[].id')
+        deleted=0
+        for run in $runs; do
+          artifacts=$(gh api --method GET --paginate "repos/$REPOSITORY/actions/runs/$run/artifacts" -F per_page=100 \
+            --jq '.artifacts[] | "\(.id) \(.size_in_bytes) \(.name)"')
+          while read -r id size name; do
+            [ -n "$id" ] || continue
+            gh api --method DELETE "repos/$REPOSITORY/actions/artifacts/$id"
+            echo "deleted: run $run artifact $id $name, $size bytes"
+            deleted=$((deleted + 1))
+          done <<< "$artifacts"
+        done
+        echo "deleted artifacts of $BRANCH: $deleted"
