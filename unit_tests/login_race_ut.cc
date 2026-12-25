@@ -77,7 +77,7 @@ struct model_t
   static auto initial_states() -> std::array<state_t, 1>
     { return {state_t{.login = login_e::before_check, .revoke = revoke_e::before_mark, .session_open = false}}; }
 
-  static auto possible(state_t const & s, event_e event) -> bool
+  static auto possible(state_t s, event_e event) -> bool
     {
     switch(event)
       {
@@ -114,7 +114,7 @@ struct model_t
     std::unreachable();
     }
 
-  static auto is_final(state_t const & s) -> bool { return both_finished(s); }
+  static auto is_final(state_t s) -> bool { return both_finished(s); }
 
   static constexpr std::array state_rules{state_explorer::state_rule_t<state_t>{
     .name = "no open session after revocation",
@@ -194,7 +194,7 @@ struct model_t
   static auto initial_states() -> std::array<state_t, 1>
     { return {state_t{.login = login_e::before_check, .revoke = revoke_e::before_mark, .session_open = false}}; }
 
-  static auto possible(state_t const & s, event_e event) -> bool
+  static auto possible(state_t s, event_e event) -> bool
     {
     switch(event)
       {
@@ -236,7 +236,7 @@ struct model_t
     std::unreachable();
     }
 
-  static auto is_final(state_t const & s) -> bool { return both_finished(s); }
+  static auto is_final(state_t s) -> bool { return both_finished(s); }
 
   static constexpr std::array state_rules{state_explorer::state_rule_t<state_t>{
     .name = "no open session after revocation",
