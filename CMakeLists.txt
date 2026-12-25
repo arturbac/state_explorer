@@ -12,6 +12,7 @@ set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(STATE_EXPLORER_ENABLE_TESTS "Build the unit tests" ${PROJECT_IS_TOP_LEVEL})
+option(STATE_EXPLORER_ENABLE_BENCHMARKS "Build the benchmark" ${PROJECT_IS_TOP_LEVEL})
 
 include(cmake/dependencies.cmake)
 include(cmake/warnings.cmake)
@@ -27,4 +28,8 @@ target_link_libraries(
 if(STATE_EXPLORER_ENABLE_TESTS)
   enable_testing()
   add_subdirectory(unit_tests)
+endif()
+
+if(STATE_EXPLORER_ENABLE_BENCHMARKS)
+  add_subdirectory(benchmarks)
 endif()
