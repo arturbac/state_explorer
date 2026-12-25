@@ -1,21 +1,25 @@
 include(${CMAKE_CURRENT_LIST_DIR}/get_cpm.cmake)
 
 # The form of the arguments selects the directory in CPM_SOURCE_CACHE: a change means a new download.
+# DOWNLOAD_ONLY: as a subproject simple_enum would include its own get_cpm.cmake and download another version of CPM, also
+# in the build of a package without network. The library is headers only.
 cpmaddpackage(
-  Name
+  NAME
   simple_enum
   GITHUB_REPOSITORY
   arturbac/simple_enum
   GIT_TAG
   v0.9.5
-  OPTIONS
-  "SIMPLE_ENUM_ENABLE_TESTS OFF")
+  DOWNLOAD_ONLY
+  YES)
 if(NOT TARGET simple_enum::simple_enum)
-  add_library(simple_enum::simple_enum ALIAS simple_enum)
+  add_library(state_explorer_simple_enum INTERFACE)
+  target_include_directories(state_explorer_simple_enum SYSTEM INTERFACE ${simple_enum_SOURCE_DIR}/include)
+  add_library(simple_enum::simple_enum ALIAS state_explorer_simple_enum)
 endif()
-set_target_properties(simple_enum PROPERTIES SYSTEM ON)
 
 cpmaddpackage(
+  NAME
   glaze
   GITHUB_REPOSITORY
   stephenberry/glaze
@@ -23,15 +27,30 @@ cpmaddpackage(
   v6.0.1)
 set_target_properties(glaze_glaze PROPERTIES SYSTEM ON)
 
-find_package(Boost 1.92 CONFIG REQUIRED COMPONENTS headers)
+# Also in the installed package configuration.
+set(STATE_EXPLORER_BOOST_VERSION 1.91)
+find_package(Boost ${STATE_EXPLORER_BOOST_VERSION} CONFIG REQUIRED COMPONENTS headers)
 
 if(STATE_EXPLORER_ENABLE_TESTS)
+  # With CPM use enabled ut-ext would download PackageProject.cmake. Its add_custom_command(TARGET style ...) has no
+  # POST_BUILD; the old behaviour of CMP0175 assumes it without a warning.
+  set(CMAKE_POLICY_DEFAULT_CMP0175 OLD)
   cpmaddpackage(
+    NAME
     ut
     GITHUB_REPOSITORY
     arturbac/ut-ext
     GIT_TAG
-    v2.0.1_10)
+    v2.0.1_10
+    SYSTEM
+    YES
+    OPTIONS
+    "BOOST_UT_ALLOW_CPM_USE OFF"
+    "BOOST_UT_DISABLE_MODULE ON"
+    "BOOST_UT_BUILD_TESTS OFF"
+    "BOOST_UT_BUILD_EXAMPLES OFF"
+    "BOOST_UT_BUILD_BENCHMARKS OFF")
+  unset(CMAKE_POLICY_DEFAULT_CMP0175)
   if(NOT TARGET Boost::ut)
     add_library(Boost::ut ALIAS ut)
   endif()

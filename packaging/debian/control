@@ -1,0 +1,26 @@
+Source: state-explorer
+Section: libdevel
+Priority: optional
+Maintainer: Artur Bać <arturbac.ab@gmail.com>
+Rules-Requires-Root: no
+Standards-Version: 4.7.0
+Homepage: https://github.com/arturbac/state_explorer
+Build-Depends: debhelper-compat (= 13),
+               cmake (>= 3.28),
+               ninja-build,
+               clang (>= 1:22) | clang-22
+
+Package: libstate-explorer-dev
+Architecture: any
+Depends: ${misc:Depends}
+Recommends: libboost-dev
+Description: C++23 library that explores all runs of a model
+ state_explorer visits every state of a model breadth-first and checks its
+ rules; a violation comes with the shortest sequence of events that leads to
+ it. It also compares the model with the real code step by step.
+ .
+ The package has the headers, a static library and the CMake package
+ state_explorer. A program that uses the library needs the headers of
+ simple_enum and glaze, from its own build (CPM) or from the system, and of
+ Boost 1.91 or newer; Boost is recommended and not required, because
+ the packages of Boost have the version in the name.

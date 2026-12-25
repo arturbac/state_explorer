@@ -36,3 +36,17 @@ set_tests_properties(
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/run/static_check_broken
     PASS_REGULAR_EXPRESSION
     "error: static assertion failed[^\n]*violation: at most one owner. events: take -> take\n")
+
+# The installed files are enough for another project: installation into a new directory, then a build of a program
+# with find_package.
+if(STATE_EXPLORER_ENABLE_INSTALL)
+  add_test(
+    NAME install_consumer
+    COMMAND
+      ${CMAKE_COMMAND} -DBUILD_DIRECTORY=${PROJECT_BINARY_DIR}
+      -DWORK_DIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/run/install -DVERSION=${PROJECT_VERSION} -DGENERATOR=${CMAKE_GENERATOR} -DMAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}
+      -DCOMPILER=${CMAKE_CXX_COMPILER} -DBUILD_TYPE=${CMAKE_BUILD_TYPE} "-DFLAGS=${CMAKE_CXX_FLAGS}"
+      "-DLINKER_FLAGS=${CMAKE_EXE_LINKER_FLAGS}" -DBOOST_DIRECTORY=${Boost_DIR}
+      -DSIMPLE_ENUM_INCLUDE=${simple_enum_SOURCE_DIR}/include -DGLAZE_INCLUDE=${glaze_SOURCE_DIR}/include -P
+      ${CMAKE_CURRENT_SOURCE_DIR}/install/run.cmake)
+endif()

@@ -1,0 +1,77 @@
+# Maintainer: Artur Bać <arturbac.ab@gmail.com>
+# PKGBUILD kept in the repository state_explorer (packaging/arch); packaging/arch/build-arch.sh builds it from a clone of
+# the repository.
+# Source: the local archive state_explorer-$pkgver.tar, made by build-arch.sh from the source tree of the clone (no sum:
+# the archive is made at every build).
+# CPM dependencies: archives of the commits of the tags of cmake/dependencies.cmake from their public repositories, with
+# the sums of packaging/debian/dependencies.sha256.
+
+pkgname=state_explorer
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="C++23 library that explores all runs of a model and compares it with the real code"
+arch=('x86_64')
+url="https://github.com/arturbac/state_explorer"
+# MIT: this package; BSL-1.0: compiled-in headers of simple_enum
+license=('MIT' 'BSL-1.0')
+# The installed headers include Boost, simple_enum and glaze; the last two come from the project that uses the library
+# (CPM) or from the system
+depends=('boost>=1.91')
+makedepends=('cmake' 'ninja' 'clang>=22')
+# staticlibs: makepkg removes static libraries by default; !lto: LTO objects work only with the same version of the
+# compiler
+options=('staticlibs' '!lto')
+
+# simple_enum v0.9.5, glaze v6.0.1, ut-ext v2.0.1_10
+_simple_enum_commit=e4d7eae8df7f8d27993b446ce4bb51e3d2a857dd
+_glaze_commit=f6a1977fb43ab144490a5977792de92febdd7495
+_ut_ext_commit=22d3e7091ca178f07d681311ba3fd922b171f049
+_cpm_version=0.43.2
+
+source=("$pkgname-$pkgver.tar"
+        "simple_enum-$_simple_enum_commit.tar.gz::https://github.com/arturbac/simple_enum/archive/$_simple_enum_commit.tar.gz"
+        "glaze-$_glaze_commit.tar.gz::https://github.com/stephenberry/glaze/archive/$_glaze_commit.tar.gz"
+        "ut-ext-$_ut_ext_commit.tar.gz::https://github.com/arturbac/ut-ext/archive/$_ut_ext_commit.tar.gz"
+        "CPM-$_cpm_version.cmake::https://github.com/cpm-cmake/CPM.cmake/releases/download/v$_cpm_version/CPM.cmake")
+sha256sums=('SKIP'
+            '77e32cca32bf2fb7646c4c15a338749772d280c497df8c04ae694f0a57f53c4e'
+            '6aa4428660fa851b88cd2edcc588071fcf2f36deb0f7aa1d8c2c13be00259cc6'
+            '369234b1ad8b915aa6cd6f8cba017249720181605613cab81d8b34753e093327'
+            '49a3bef91ceb65bb66d57255e12d1ffd22abc2f6408fa9fe4534c544a2f232aa')
+
+prepare() {
+  # get_cpm.cmake reads CPM.cmake from CPM_SOURCE_CACHE/cpm/ and checks its SHA-256
+  mkdir -p "$srcdir/cpm/cpm"
+  cp -- "$srcdir/CPM-$_cpm_version.cmake" "$srcdir/cpm/cpm/CPM_$_cpm_version.cmake"
+}
+
+build() {
+  # The project is built and tested with clang (presets, ebuild, debian/rules)
+  export CC=clang CXX=clang++
+  # CMake reads CXXFLAGS and not CPPFLAGS: NDEBUG here (assert off, also in the headers of the dependencies), as in the
+  # ebuild and in debian/rules
+  CXXFLAGS+=" -DNDEBUG"
+  cmake -S "$pkgname-$pkgver" -B build -G Ninja \
+    -DCMAKE_BUILD_TYPE=None \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DCMAKE_INSTALL_LIBDIR=lib \
+    -DSTATE_EXPLORER_ENABLE_TESTS=ON \
+    -DSTATE_EXPLORER_ENABLE_BENCHMARKS=OFF \
+    -DCPM_SOURCE_CACHE="$srcdir/cpm" \
+    -DCPM_simple_enum_SOURCE="$srcdir/simple_enum-$_simple_enum_commit" \
+    -DCPM_glaze_SOURCE="$srcdir/glaze-$_glaze_commit" \
+    -DCPM_ut_SOURCE="$srcdir/ut-ext-$_ut_ext_commit" \
+    -DFETCHCONTENT_FULLY_DISCONNECTED=ON
+  cmake --build build
+}
+
+check() {
+  ctest --test-dir build --output-on-failure
+}
+
+package() {
+  # only the component state_explorer: ut-ext brings its own install rules, which do not belong to this package
+  DESTDIR="$pkgdir" cmake --install build --component state_explorer
+  install -Dm644 "$pkgname-$pkgver/README.md" "$pkgdir/usr/share/doc/$pkgname/README.md"
+  install -Dm644 "$pkgname-$pkgver/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

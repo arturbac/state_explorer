@@ -1,0 +1,27 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+
+# A target that the project already has, for example from CPM, is used; only a missing one is looked for in the system.
+if(NOT TARGET simple_enum::simple_enum)
+  find_dependency(simple_enum)
+endif()
+if(NOT TARGET glaze::glaze)
+  find_dependency(glaze)
+endif()
+if(NOT TARGET Boost::headers)
+  find_dependency(Boost @STATE_EXPLORER_BOOST_VERSION@ CONFIG COMPONENTS headers)
+endif()
+
+if(NOT TARGET state_explorer::state_explorer)
+  add_library(state_explorer::state_explorer STATIC IMPORTED)
+  set_target_properties(
+    state_explorer::state_explorer
+    PROPERTIES
+      IMPORTED_LOCATION "@PACKAGE_STATE_EXPLORER_LIBRARY@"
+      INTERFACE_COMPILE_FEATURES cxx_std_23
+      INTERFACE_INCLUDE_DIRECTORIES "@PACKAGE_CMAKE_INSTALL_INCLUDEDIR@"
+      INTERFACE_LINK_LIBRARIES "simple_enum::simple_enum;glaze::glaze;Boost::headers")
+endif()
+
+check_required_components(state_explorer)
