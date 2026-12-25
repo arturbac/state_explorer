@@ -69,7 +69,7 @@ auto text_from_explore(model_type const & model, state_explorer::limits_t limits
              ? "no initial states"
              : report.error().message();
   if(report->limit.has_value())
-    return std::format("bounded: {} {}", simple_enum::enum_name(report->limit->limit), report->limit->value);
+    return std::format("bounded: {} {}", report->limit->limit, report->limit->value);
   if(report->verdict == verdict_e::complete)
     {
     auto const unused{std::ranges::find(report->rule_uses, 0U, &state_explorer::rule_use_t::uses)};

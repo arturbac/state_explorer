@@ -197,6 +197,10 @@ states 12, transitions 12, depth 4
 rule "no update is lost": applied in 2 states
 ```
 
+The enums of the reports and of the errors, for example `report->verdict`, have a `std::formatter` that gives the name of
+the value: `std::println("{}", report->verdict)`. A logger built on `std::format` prints them the same way, for example
+spdlog with `SPDLOG_USE_STD_FORMAT`.
+
 ## How to describe a model
 
 A model is a type that satisfies `state_explorer::concepts::model`. `static_assert` with this concept, or with the ones it
