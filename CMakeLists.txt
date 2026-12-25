@@ -1,5 +1,12 @@
 cmake_minimum_required(VERSION 3.28)
 
+if(CMAKE_CURRENT_SOURCE_DIR STREQUAL CMAKE_CURRENT_BINARY_DIR)
+  message(
+    FATAL_ERROR
+      "In-source builds not allowed. Please make a new directory (called a build directory) and run CMake from there. "
+      "Remove CMakeCache.txt and CMakeFiles left in the source directory.")
+endif()
+
 project(
   state_explorer
   VERSION 0.1.0
@@ -14,6 +21,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 option(STATE_EXPLORER_ENABLE_TESTS "Build the unit tests" ${PROJECT_IS_TOP_LEVEL})
 option(STATE_EXPLORER_ENABLE_BENCHMARKS "Build the benchmark" ${PROJECT_IS_TOP_LEVEL})
 
+include(cmake/standard_library.cmake)
 include(cmake/dependencies.cmake)
 include(cmake/warnings.cmake)
 

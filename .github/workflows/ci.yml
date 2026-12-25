@@ -1,0 +1,86 @@
+name: C++ CI
+
+on:
+  push:
+    branches: [ "main" ]
+    paths-ignore:
+      - 'README.md'
+
+  pull_request:
+    paths-ignore:
+      - 'README.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  linux:
+    name: clang-${{ matrix.version }} ${{ matrix.preset }}
+    runs-on: ubuntu-24.04
+    container: ubuntu:24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [ 22 ]
+        preset: [ release, asan ]
+    defaults:
+      run:
+        shell: bash
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      BOOST_VERSION: 1.92.0
+      BOOST_SHA256: ea7b982002cc9dfbe59b0b217b206f470dc75f3de0bb2973d844118934d82411
+      CMAKE_PREFIX_PATH: /opt/boost
+      CPM_SOURCE_CACHE: /opt/cpm
+    steps:
+    - name: Install tools
+      run: |
+        apt-get update -qq
+        apt-get install -y -qq --no-install-recommends ca-certificates cmake git gpg gpg-agent ninja-build software-properties-common wget xz-utils
+
+    # The C++ library: ubuntu 24.04 has the one of gcc 14, the project needs gcc 15
+    - name: Install clang ${{ matrix.version }} and the C++ library of gcc 15
+      run: |
+        V=${{ matrix.version }}
+        add-apt-repository -y -n ppa:ubuntu-toolchain-r/test
+        wget -qO /etc/apt/trusted.gpg.d/apt.llvm.org.asc https://apt.llvm.org/llvm-snapshot.gpg.key
+        echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-$V main" > /etc/apt/sources.list.d/llvm.list
+        apt-get update -qq
+        apt-get install -y -qq --no-install-recommends clang-$V libclang-rt-$V-dev g++-15
+        echo "/usr/lib/llvm-$V/bin" >> "$GITHUB_PATH"
+
+    - name: Compiler version
+      run: clang++ -v
+
+    - uses: actions/checkout@v7
+
+    - name: Cache Boost headers
+      id: boost
+      uses: actions/cache@v6
+      with:
+        path: /opt/boost
+        key: boost-headers-${{ env.BOOST_VERSION }}
+
+    - name: Install Boost headers
+      if: steps.boost.outputs.cache-hit != 'true'
+      run: |
+        mkdir /tmp/boost
+        wget -qO /tmp/boost.tar.xz "https://github.com/boostorg/boost/releases/download/boost-$BOOST_VERSION/boost-$BOOST_VERSION-b2-nodocs.tar.xz"
+        echo "$BOOST_SHA256  /tmp/boost.tar.xz" | sha256sum --check
+        tar -xf /tmp/boost.tar.xz -C /tmp/boost --strip-components=1
+        cd /tmp/boost
+        ./bootstrap.sh --with-toolset=clang
+        ./b2 install -d0 toolset=clang --with-headers --prefix=/opt/boost
+
+    - name: Cache CPM sources
+      uses: actions/cache@v6
+      with:
+        path: /opt/cpm
+        key: cpm-linux-${{ hashFiles('cmake/dependencies.cmake', 'cmake/get_cpm.cmake') }}
+
+    - name: ${{ matrix.preset }}
+      run: cmake --workflow --preset="${{ matrix.preset }}"

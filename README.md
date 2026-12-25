@@ -13,8 +13,8 @@ job. Out of scope: properties like "it ends some day", threads, states on disk.
 
 ## Build
 
-Needed: clang 22, CMake 3.28, Ninja, Boost 1.92 from the system. simple_enum, glaze and, for the tests, ut-ext come through
-CPM; `CPM_SOURCE_CACHE` names a cache of the downloads.
+Needed: clang 22, the C++ library of gcc 15 or newer, CMake 3.28, Ninja, Boost 1.92 from the system. simple_enum, glaze and,
+for the tests, ut-ext come through CPM; `CPM_SOURCE_CACHE` names a cache of the downloads.
 
 ```sh
 cmake --preset release
@@ -22,9 +22,11 @@ cmake --build --preset release
 ctest --preset release -j"$(nproc)"
 ```
 
-The preset `asan` builds with the address and undefined behaviour sanitizers. In another project use
-`add_subdirectory` and link `state_explorer::state_explorer`; the tests and the benchmark are then off. They have the options
-`STATE_EXPLORER_ENABLE_TESTS` and `STATE_EXPLORER_ENABLE_BENCHMARKS`.
+The preset `asan` builds with the address and undefined behaviour sanitizers. `cmake --workflow --preset release` runs all
+three steps. The presets `kdevelop-release` and `kdevelop-debug` name no build directory: KDevelop gives its own.
+
+In another project use `add_subdirectory` and link `state_explorer::state_explorer`; the tests and the benchmark are then
+off. They have the options `STATE_EXPLORER_ENABLE_TESTS` and `STATE_EXPLORER_ENABLE_BENCHMARKS`.
 
 ## A whole example
 
