@@ -3,9 +3,11 @@
 #include <array>
 #include <cstdint>
 #include <format>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
+#include <vector>
 
 // The types are outside of an anonymous namespace: the reflection of glaze needs external names.
 namespace reflect_ut
@@ -77,6 +79,17 @@ struct holds_own_text_t
   own_text_t member;
   };
 
+struct limits_t
+  {
+  std::string name;
+  std::vector<int> numbers;
+  std::optional<single_t> deadline;
+  };
+
+struct empty_t
+  {
+  };
+
 struct any_visitor_t
   {
   void operator()(std::string_view, auto const &) const;
@@ -107,9 +120,8 @@ using state_explorer::hash_of;
 
 namespace
   {
-template<state_explorer::concepts::reportable type>
 [[nodiscard]]
-auto text_of(type const & value) -> std::string
+auto text_of(state_explorer::concepts::reportable auto const & value) -> std::string
   {
   state_explorer::text_buffer_t buffer{};
   state_explorer::append_text(buffer, value);
@@ -160,6 +172,22 @@ suite<"reflect"> const reflect_suite{
       other.inner.session_open = true;
       expect(text_of(value) == "owner=9 inner={login=refused revoke=finished session_open=false}") << text_of(value);
       expect(hash_of(value) != hash_of(other)) << "the nested member is not hashed";
+    };
+
+    "texts, empty ranges and optional values"_test = [] -> void
+    {
+      limits_t const empty{.name = {}, .numbers = {}, .deadline = std::nullopt};
+      limits_t const full{.name = "a b", .numbers = {1}, .deadline = single_t{.value = 0}};
+      limits_t const without_deadline{.name = "a b", .numbers = {1}, .deadline = std::nullopt};
+      expect(text_of(empty) == "name= numbers=[] deadline=none") << text_of(empty);
+      expect(text_of(full) == "name=a b numbers=[1] deadline=value=0") << text_of(full);
+      expect(hash_of(full) != hash_of(without_deadline)) << "an empty optional equals the value 0";
+    };
+
+    "a structure without members"_test = [] -> void
+    {
+      expect(text_of(empty_t{}).empty()) << text_of(empty_t{});
+      expect(hash_of(empty_t{}) == hash_of(empty_t{})) << "equal values have different hashes";
     };
 
     "an own hash_value comes before the members"_test = [] -> void

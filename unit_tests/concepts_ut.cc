@@ -20,6 +20,7 @@ enum struct event_e : uint8_t
 
 consteval auto adl_enum_bounds(event_e) { return simple_enum::adl_info{event_e::first, event_e::second}; }
 
+// Without adl_enum_bounds on purpose: such an enum has no complete list of kinds.
 enum struct unbounded_e : uint8_t
   {
   first
@@ -125,6 +126,10 @@ static_assert(not concepts::scalar_range<int>);
 
 static_assert(concepts::own_hash<own_hash_t>);
 static_assert(not concepts::own_hash<state_t>);
+
+static_assert(concepts::optional_value<std::optional<state_t>>);
+static_assert(not concepts::optional_value<state_t>);
+static_assert(not concepts::optional_value<std::array<int, 1>>);
 
 static_assert(concepts::boost_hash<int>);
 static_assert(concepts::boost_hash<std::optional<int>>);

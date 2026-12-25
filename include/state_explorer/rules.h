@@ -19,7 +19,8 @@ struct state_rule_t
   {
   std::string_view name;
   bool (*applies)(state_type const &){};
-  bool (*holds)(state_type const &){};
+  // Without a default value: the compiler warns when a rule leaves it out.
+  bool (*holds)(state_type const &);
   };
 
 /// A rule for one step: the state before, the event, the outcome, the state after.
@@ -30,7 +31,8 @@ struct step_rule_t
 
   std::string_view name;
   predicate_t applies{};
-  predicate_t holds{};
+  // Without a default value: the compiler warns when a rule leaves it out.
+  predicate_t holds;
   };
 
 /// Says openly that a model has no step rules; a missing member would hide a misspelled name.

@@ -6,6 +6,7 @@
 #include <concepts>
 #include <cstddef>
 #include <format>
+#include <optional>
 #include <ranges>
 #include <type_traits>
 
@@ -23,6 +24,11 @@ concept own_hash = requires(type const & value) {
   { hash_value(value) } -> std::convertible_to<std::size_t>;
 };
 
+/// std::format has no formatter for it and boost::hash does not read the members of its value.
+template<typename type>
+concept optional_value
+  = requires { typename type::value_type; } and std::same_as<type, std::optional<typename type::value_type>>;
+
 /// boost::hash takes every type and fails in its body; boost::hash_value names the types it knows.
 template<typename type>
 concept boost_hash = requires(type const & value) {
@@ -31,7 +37,8 @@ concept boost_hash = requires(type const & value) {
 
 /// The members and the elements are checked where they are hashed.
 template<typename type>
-concept hashable = own_hash<type> or structure<type> or std::ranges::input_range<type> or boost_hash<type>;
+concept hashable
+  = own_hash<type> or structure<type> or optional_value<type> or std::ranges::input_range<type> or boost_hash<type>;
 
 /// std::format can print the value. Wider than std::formattable, which refuses a formatter written only for
 /// std::format_context; such a formatter would be passed over without a word.
@@ -42,11 +49,11 @@ concept printable
           { formatter.format(value, context) } -> std::same_as<std::format_context::iterator>;
         };
 
-/// A value that a report can show: an enum by its name, a structure by its members, a range by its elements, or a
-/// formatter.
+/// A value that a report can show: an enum by its name, a structure by its members, a range by its elements, an
+/// optional by its value, or a formatter.
 template<typename type>
-concept reportable
-  = simple_enum::bounded_enum<type> or structure<type> or std::ranges::input_range<type> or printable<type>;
+concept reportable = simple_enum::bounded_enum<type> or structure<type> or optional_value<type>
+                     or std::ranges::input_range<type> or printable<type>;
 
 template<typename type>
 concept state = std::copyable<type> and std::equality_comparable<type> and hashable<type> and reportable<type>;

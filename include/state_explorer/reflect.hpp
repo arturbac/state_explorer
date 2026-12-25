@@ -14,7 +14,6 @@
 #include <ranges>
 #include <string>
 #include <string_view>
-#include <type_traits>
 #include <utility>
 
 namespace state_explorer
@@ -29,6 +28,8 @@ struct text_buffer_t
 template<concepts::structure type, concepts::member_visitor<type> function_type>
 void for_each_member(type const & value, function_type const & function)
   {
+  // Unused for a structure without members.
+  [[maybe_unused]]
   auto const members{glz::to_tie(value)};
   [&]<std::size_t... index>(std::index_sequence<index...>) -> void
   {
@@ -36,7 +37,8 @@ void for_each_member(type const & value, function_type const & function)
   }(std::make_index_sequence<glz::member_names<type>.size()>{});
   }
 
-/// The own `hash_value` of a type comes first, then its members, then boost::hash.
+/// The own `hash_value` of a type comes first, then its members, then boost::hash. Written here because boost::hash
+/// reads the members of a structure only from a macro. An exception of an own `hash_value` goes to the caller.
 template<concepts::hashable type>
 [[nodiscard]]
 auto hash_of(type const & value) -> std::size_t
@@ -53,6 +55,14 @@ auto hash_of(type const & value) -> std::size_t
     );
     return seed;
     }
+  else if constexpr(concepts::optional_value<type>)
+    {
+    std::size_t seed{};
+    boost::hash_combine(seed, value.has_value());
+    if(value.has_value())
+      boost::hash_combine(seed, hash_of(*value));
+    return seed;
+    }
   else if constexpr(std::ranges::input_range<type> and not concepts::scalar_range<type>)
     {
     std::size_t seed{};
@@ -64,7 +74,8 @@ auto hash_of(type const & value) -> std::size_t
     return boost::hash<type>{}(value);
   }
 
-/// The name of an enum value, the own formatter of a structure, its members, the elements of a range, std::format.
+/// The name of an enum value, the own formatter of a structure, its members, the value of an optional or `none`,
+/// the elements of a range, std::format.
 /// std::bad_alloc goes to the caller.
 template<concepts::reportable type>
 void append_text(text_buffer_t & buffer, type const & value)
@@ -92,6 +103,13 @@ void append_text(text_buffer_t & buffer, type const & value)
         separator = " ";
       }
     );
+    }
+  else if constexpr(concepts::optional_value<type>)
+    {
+    if(value.has_value())
+      append_text(buffer, *value);
+    else
+      buffer.text += "none";
     }
   else if constexpr(std::ranges::input_range<type> and not std::convertible_to<type const &, std::string_view>)
     {
