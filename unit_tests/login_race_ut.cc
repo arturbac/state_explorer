@@ -1,3 +1,4 @@
+#include "static_check_test.hpp"
 #include <state_explorer/explore.hpp>
 #include <state_explorer/to_text.hpp>
 #include <simple_enum/std_format.hpp>
@@ -9,13 +10,6 @@
 #include <string_view>
 #include <utility>
 #include <vector>
-
-namespace login_race
-  {
-struct state_t;
-// Declared first only for -Wmissing-prototypes; the model below stays as in the design.
-auto both_finished(state_t const & s) -> bool;
-  }  // namespace login_race
 
 // P1: a login and a revocation of the same token, step by step, in every order.
 namespace login_race
@@ -64,7 +58,7 @@ struct state_t
   auto operator==(state_t const &) const -> bool = default;
   };
 
-auto both_finished(state_t const & s) -> bool
+constexpr auto both_finished(state_t const & s) -> bool
   { return (s.login == login_e::finished or s.login == login_e::refused) and s.revoke == revoke_e::finished; }
 
 struct model_t
@@ -74,10 +68,10 @@ struct model_t
   using outcome_t = outcome_e;
   using step_t = state_explorer::step_t<state_t, outcome_t>;
 
-  static auto initial_states() -> std::array<state_t, 1>
+  static constexpr auto initial_states() -> std::array<state_t, 1>
     { return {state_t{.login = login_e::before_check, .revoke = revoke_e::before_mark, .session_open = false}}; }
 
-  static auto possible(state_t s, event_e event) -> bool
+  static constexpr auto possible(state_t s, event_e event) -> bool
     {
     switch(event)
       {
@@ -89,7 +83,7 @@ struct model_t
     std::unreachable();
     }
 
-  static auto step(state_t s, event_e event) -> step_t
+  static constexpr auto step(state_t s, event_e event) -> step_t
     {
     switch(event)
       {
@@ -114,7 +108,7 @@ struct model_t
     std::unreachable();
     }
 
-  static auto is_final(state_t s) -> bool { return both_finished(s); }
+  static constexpr auto is_final(state_t s) -> bool { return both_finished(s); }
 
   static constexpr std::array state_rules{state_explorer::state_rule_t<state_t>{
     .name = "no open session after revocation",
@@ -125,12 +119,6 @@ struct model_t
   static constexpr state_explorer::no_step_rules_t step_rules{};
   };
   }  // namespace login_race
-
-namespace login_race_recheck
-  {
-struct state_t;
-auto both_finished(state_t const & s) -> bool;
-  }  // namespace login_race_recheck
 
 // P2: the same with a second check of the token after the session is opened.
 namespace login_race_recheck
@@ -181,7 +169,7 @@ struct state_t
   auto operator==(state_t const &) const -> bool = default;
   };
 
-auto both_finished(state_t const & s) -> bool
+constexpr auto both_finished(state_t const & s) -> bool
   { return (s.login == login_e::finished or s.login == login_e::refused) and s.revoke == revoke_e::finished; }
 
 struct model_t
@@ -191,10 +179,10 @@ struct model_t
   using outcome_t = outcome_e;
   using step_t = state_explorer::step_t<state_t, outcome_t>;
 
-  static auto initial_states() -> std::array<state_t, 1>
+  static constexpr auto initial_states() -> std::array<state_t, 1>
     { return {state_t{.login = login_e::before_check, .revoke = revoke_e::before_mark, .session_open = false}}; }
 
-  static auto possible(state_t s, event_e event) -> bool
+  static constexpr auto possible(state_t s, event_e event) -> bool
     {
     switch(event)
       {
@@ -207,7 +195,7 @@ struct model_t
     std::unreachable();
     }
 
-  static auto step(state_t s, event_e event) -> step_t
+  static constexpr auto step(state_t s, event_e event) -> step_t
     {
     switch(event)
       {
@@ -236,7 +224,7 @@ struct model_t
     std::unreachable();
     }
 
-  static auto is_final(state_t s) -> bool { return both_finished(s); }
+  static constexpr auto is_final(state_t s) -> bool { return both_finished(s); }
 
   static constexpr std::array state_rules{state_explorer::state_rule_t<state_t>{
     .name = "no open session after revocation",
@@ -265,6 +253,26 @@ using login_race::outcome_e;
 namespace
   {
 constexpr state_explorer::limits_t wide{.max_states = 1'000, .max_depth = 100};
+
+/// A model without data, for the tests of `is_checked`.
+template<state_explorer::concepts::model model_type>
+[[nodiscard]]
+constexpr auto make() -> model_type
+  { return {}; }
+
+static_assert(
+  static_check_test::is_text<make<model_t>, wide>("violation: no open session after revocation; events: "
+                                                  "s_check_token -> u_mark_token -> z_close_session -> o_open_session")
+);
+static_assert(state_explorer::is_checked(login_race_recheck::model_t{}, wide));
+
+// The limits equal to the model and smaller by one.
+constexpr state_explorer::limits_t exact{.max_states = 12, .max_depth = 4};
+constexpr state_explorer::limits_t state_missing{.max_states = 11, .max_depth = 4};
+constexpr state_explorer::limits_t depth_missing{.max_states = 12, .max_depth = 3};
+static_assert(state_explorer::is_checked(without_rule_t{}, exact));
+static_assert(not state_explorer::is_checked(without_rule_t{}, state_missing));
+static_assert(not state_explorer::is_checked(without_rule_t{}, depth_missing));
 
 suite<"login race"> const login_race_suite{
   [] -> void
@@ -346,6 +354,11 @@ suite<"login race"> const login_race_suite{
       auto const refused{model_t::step(marked, event_e::s_check_token)};
       expect(refused.outcome == outcome_e::token_revoked) << "the check passed";
       expect(not model_t::possible(refused.state, event_e::o_open_session)) << "a session can still be opened";
+    };
+
+    "P1 and P2: the compiler finds the same as explore"_test = [] -> void
+    {
+      static_check_test::expect_same_for_all<make<model_t>, make<without_rule_t>, make<login_race_recheck::model_t>>();
     };
   }
 };

@@ -14,3 +14,24 @@ add_state_explorer_test(errors_ut.cc)
 add_state_explorer_test(explore_ut.cc)
 add_state_explorer_test(login_race_ut.cc)
 add_state_explorer_test(reflect_ut.cc)
+
+# A broken rule must stop the compilation and the message must name the rule and the events. The compiler is called
+# directly: a build tool started by a test would work in the build directory of the tests. Without the own directories
+# of the compiler, for example /usr/include from Boost: given once more they stand before the C++ library and break its
+# include_next.
+file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/run/static_check_broken)
+separate_arguments(compiler_flags NATIVE_COMMAND "${CMAKE_CXX_FLAGS}")
+list(JOIN CMAKE_CXX_IMPLICIT_INCLUDE_DIRECTORIES "," compiler_directories)
+add_test(
+  NAME static_check_broken
+  COMMAND
+    ${CMAKE_CXX_COMPILER} ${compiler_flags} -std=c++23 -fsyntax-only
+    "-isystem$<JOIN:$<LIST:REMOVE_ITEM,$<TARGET_PROPERTY:explore_ut,INCLUDE_DIRECTORIES>,${compiler_directories}>,;-isystem>"
+    ${CMAKE_CURRENT_SOURCE_DIR}/compile_fail/static_check_broken.cc
+  COMMAND_EXPAND_LISTS)
+set_tests_properties(
+  static_check_broken
+  PROPERTIES
+    WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/run/static_check_broken
+    PASS_REGULAR_EXPRESSION
+    "error: static assertion failed[^\n]*violation: at most one owner. events: take -> take\n")

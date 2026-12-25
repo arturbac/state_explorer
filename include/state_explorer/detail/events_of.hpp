@@ -9,7 +9,7 @@ namespace state_explorer::detail
 /// The events possible in a state, in a fixed order. The result refers to the model and to the state.
 template<concepts::model model_type>
 [[nodiscard]]
-auto events_of(
+constexpr auto events_of(
   model_type const & model [[clang::lifetimebound]], typename model_type::state_t const & state [[clang::lifetimebound]]
 ) -> concepts::range_of<typename model_type::event_t> auto
   {

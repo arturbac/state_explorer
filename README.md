@@ -5,6 +5,7 @@ code step by step.
 
 - `explore` visits every state of a model breadth-first and checks its rules. A violation comes with the shortest
   sequence of events that leads to it.
+- `is_checked` does the same for a small model during the compilation, for `static_assert`.
 - `compare_transitions` and `compare_paths` run the model and the code side by side and report the first difference.
 
 Use it for a design with a few parts that act in any order: a login and a revocation, a lease with a deadline, the end of a
@@ -216,6 +217,34 @@ an owner, a deadline and effects).
 
 The caller always gives the limits. `max_states` equal to the number of states, or `max_depth` equal to the depth, still gives
 `COMPLETE`.
+
+## How to check a small model during the compilation
+
+A broken rule can stop the build, also a build without tests. It pays off most when `step` of the model calls the same
+`constexpr` function that the real code uses.
+
+```cpp
+#include <state_explorer/static_check.hpp>
+
+constexpr state_explorer::limits_t limits{.max_states = 100, .max_depth = 20};
+static_assert(state_explorer::is_checked(model_t{}, limits), state_explorer::why_not_checked(model_t{}, limits));
+```
+
+```text
+error: static assertion failed ...: violation: no open session after revocation; events: s_check_token -> u_mark_token ->
+z_close_session -> o_open_session
+```
+
+- The model is the same as for `explore`, but its functions and the predicates of its rules must be `constexpr`.
+- `is_checked` is true only when every state was visited, no rule is broken, there is no deadlock and every rule applied at
+  least once. The compiler has no place for a warning, so a rule that checked nothing and a reached limit give false.
+- `why_not_checked` gives the reason, and nothing for a checked model. It does not list the event kinds that never happened;
+  `explore` does.
+- Use it for up to about 100 states. The compiler has a limit of steps; many events in a state and a large state bring it
+  closer. clang then says `constexpr evaluation hit maximum step limit`: explore such a model in a test.
+- Put the check in a `.cc` file, not in a header: every file that includes the header pays for its compilation.
+- A computed message of `static_assert` belongs to C++26; clang warns with `-Wc++26-extensions`. Without the second argument
+  the check is the same, only without the reason.
 
 ## How to compare a model with code
 

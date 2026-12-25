@@ -1,3 +1,4 @@
+#include "static_check_test.hpp"
 #include <state_explorer/explore.hpp>
 #include <state_explorer/to_text.hpp>
 #include <boost/ut.hpp>
@@ -73,7 +74,7 @@ struct graph_t
   std::vector<step_rule_t> step_rules{};
 
   [[nodiscard]]
-  auto initial_states() const -> std::vector<state_t>
+  constexpr auto initial_states() const -> std::vector<state_t>
     {
     std::vector<state_t> states;
     std::ranges::transform(initial, std::back_inserter(states), [](int id) -> state_t { return state_t{.id = id}; });
@@ -81,7 +82,7 @@ struct graph_t
     }
 
   [[nodiscard]]
-  auto possible(state_t const & state, event_e event) const -> bool
+  constexpr auto possible(state_t const & state, event_e event) const -> bool
     {
     return std::ranges::any_of(
       edges, [&state, event](edge_t const & edge) -> bool { return edge.from == state.id and edge.event == event; }
@@ -89,7 +90,7 @@ struct graph_t
     }
 
   [[nodiscard]]
-  auto step(state_t const & state, event_e event) const -> step_t
+  constexpr auto step(state_t const & state, event_e event) const -> step_t
     {
     auto const edge{std::ranges::find_if(
       edges, [&state, event](edge_t const & item) -> bool { return item.from == state.id and item.event == event; }
@@ -98,7 +99,7 @@ struct graph_t
     }
 
   [[nodiscard]]
-  auto is_final(state_t const & state) const -> bool
+  constexpr auto is_final(state_t const & state) const -> bool
     { return std::ranges::contains(final, state.id); }
   };
 
@@ -110,7 +111,7 @@ struct counter_event_t
   int amount;
 
   [[nodiscard]]
-  auto kind() const -> event_e
+  constexpr auto kind() const -> event_e
     { return amount == 1 ? event_e::a : event_e::b; }
   };
 
@@ -124,9 +125,9 @@ struct counter_t
   static constexpr std::array<state_explorer::state_rule_t<node_t>, 0> state_rules{};
   static constexpr state_explorer::no_step_rules_t step_rules{};
 
-  static auto initial_states() -> std::array<node_t, 1> { return {node_t{.id = 0}}; }
+  static constexpr auto initial_states() -> std::array<node_t, 1> { return {node_t{.id = 0}}; }
 
-  static auto events(node_t const & state) -> std::vector<counter_event_t>
+  static constexpr auto events(node_t const & state) -> std::vector<counter_event_t>
     {
     std::vector<counter_event_t> events;
     for(int const amount: {1, 2})
@@ -135,10 +136,19 @@ struct counter_t
     return events;
     }
 
-  static auto step(node_t const & state, counter_event_t const & event) -> state_explorer::step_t<node_t, outcome_e>
+  static constexpr auto step(node_t const & state, counter_event_t const & event)
+    -> state_explorer::step_t<node_t, outcome_e>
     { return {.state = {.id = state.id + event.amount}, .outcome = outcome_e::done}; }
 
-  static auto is_final(node_t const & state) -> bool { return state.id == last; }
+  static constexpr auto is_final(node_t const & state) -> bool { return state.id == last; }
+  };
+
+/// The counter must not reach its last state.
+struct limited_counter_t : counter_t
+  {
+  static constexpr std::array state_rules{state_explorer::state_rule_t<node_t>{
+    .name = "below the last", .applies = nullptr, .holds = [](node_t const & state) -> bool { return state.id < last; }
+  }};
   };
 
 struct out_of_memory_t : model_t
@@ -171,7 +181,7 @@ constexpr limits_t wide{.max_states = 1'000, .max_depth = 100};
 
 template<state_explorer::concepts::state state_type>
 [[nodiscard]]
-auto not_bad() -> state_explorer::state_rule_t<state_type>
+constexpr auto not_bad() -> state_explorer::state_rule_t<state_type>
   {
   return {
     .name = "not bad", .applies = nullptr, .holds = [](state_type const & state) -> bool { return state.id != bad; }
@@ -181,7 +191,7 @@ auto not_bad() -> state_explorer::state_rule_t<state_type>
 /// 0 -> 1 -> 2 -> 3 -> 0: four states, depth 3. The last step leads back, so it is seen only when the state 3 is
 /// expanded.
 [[nodiscard]]
-auto ring() -> model_t
+constexpr auto ring() -> model_t
   {
   return {
     .initial = {0},
@@ -198,7 +208,7 @@ auto ring() -> model_t
 /// A long and a short way to the bad state.
 template<state_explorer::concepts::state state_type>
 [[nodiscard]]
-auto two_ways() -> graph_t<state_type>
+constexpr auto two_ways() -> graph_t<state_type>
   {
   std::vector<edge_t> const edges{
     {.from = 0, .to = 1, .event = event_e::a},
@@ -209,6 +219,250 @@ auto two_ways() -> graph_t<state_type>
   };
   return {.initial = {0}, .final = {bad}, .edges = edges, .state_rules = {not_bad<state_type>()}};
   }
+
+/// 0 -> 1, the state 1 has no event.
+[[nodiscard]]
+constexpr auto dead_end() -> model_t
+  { return {.initial = {0}, .final = {}, .edges = {{.from = 0, .to = 1, .event = event_e::a}}}; }
+
+[[nodiscard]]
+constexpr auto final_end() -> model_t
+  {
+  auto model{dead_end()};
+  model.final = {1};
+  return model;
+  }
+
+[[nodiscard]]
+constexpr auto no_return() -> model_t::step_rule_t
+  {
+  return {
+    .name = "no return",
+    .applies = nullptr,
+    .holds = [](node_t const &, event_e const & event, outcome_e const &, node_t const &) -> bool
+    { return event != event_e::b; }
+  };
+  }
+
+[[nodiscard]]
+constexpr auto idle() -> model_t::state_rule_t
+  {
+  return {
+    .name = "idle",
+    .applies = [](node_t const & state) -> bool { return state.id == bad; },
+    .holds = [](node_t const &) -> bool { return false; }
+  };
+  }
+
+[[nodiscard]]
+constexpr auto idle_step() -> model_t::step_rule_t
+  {
+  return {
+    .name = "idle step",
+    .applies = [](node_t const &, event_e const & event, outcome_e const &, node_t const &) -> bool
+    { return event == event_e::c; },
+    .holds = [](node_t const &, event_e const &, outcome_e const &, node_t const &) -> bool { return false; }
+  };
+  }
+
+/// Never broken; it stands before the rule that a test is about.
+[[nodiscard]]
+constexpr auto kept() -> model_t::state_rule_t
+  {
+  return {.name = "kept", .applies = nullptr, .holds = [](node_t const & state) -> bool { return state.id >= 0; }};
+  }
+
+[[nodiscard]]
+constexpr auto kept_step() -> model_t::step_rule_t
+  {
+  return {
+    .name = "kept step",
+    .applies = nullptr,
+    .holds = [](node_t const & before, event_e const &, outcome_e const &, node_t const &) -> bool
+    { return before.id >= 0; }
+  };
+  }
+
+/// The last step of the ring, which leads to a known state, breaks a step rule.
+[[nodiscard]]
+constexpr auto ring_without_return() -> model_t
+  {
+  auto model{ring()};
+  model.step_rules = {no_return()};
+  return model;
+  }
+
+/// With the depth 2 the step 2 -> 3 is beyond the limit, and only then 2 -> 0 breaks the rule.
+[[nodiscard]]
+constexpr auto broken_after_limit() -> model_t
+  {
+  auto model{ring_without_return()};
+  model.edges.push_back({.from = 2, .to = 0, .event = event_e::b});
+  return model;
+  }
+
+/// With the depth 2 the step 3 -> 4 is beyond the limit, and only then the state `dead` has no event.
+[[nodiscard]]
+constexpr auto dead_end_after_limit() -> model_t
+  {
+  constexpr int dead{5};
+  return {
+    .initial = {0},
+    .final = {},
+    .edges = {
+      {.from = 0, .to = 1, .event = event_e::a},
+      {.from = 0, .to = 2, .event = event_e::b},
+      {.from = 1, .to = 3, .event = event_e::a},
+      {.from = 2, .to = dead, .event = event_e::a},
+      {.from = 3, .to = 4, .event = event_e::a}
+    }
+  };
+  }
+
+/// One step breaks a step rule and leads to a state that breaks a state rule.
+[[nodiscard]]
+constexpr auto both_rules_broken() -> model_t
+  {
+  return {
+    .initial = {0},
+    .final = {bad},
+    .edges = {{.from = 0, .to = bad, .event = event_e::b}},
+    .state_rules = {not_bad<node_t>()},
+    .step_rules = {no_return()}
+  };
+  }
+
+[[nodiscard]]
+constexpr auto second_state_rule_broken() -> model_t
+  {
+  auto model{two_ways<node_t>()};
+  model.state_rules = {kept(), not_bad<node_t>()};
+  return model;
+  }
+
+[[nodiscard]]
+constexpr auto second_state_rule_idle() -> model_t
+  {
+  auto model{ring()};
+  model.state_rules = {kept(), idle()};
+  return model;
+  }
+
+[[nodiscard]]
+constexpr auto second_step_rule_broken() -> model_t
+  {
+  auto model{ring()};
+  model.step_rules = {kept_step(), no_return()};
+  return model;
+  }
+
+[[nodiscard]]
+constexpr auto second_step_rule_idle() -> model_t
+  {
+  auto model{ring()};
+  model.step_rules = {kept_step(), idle_step()};
+  return model;
+  }
+
+[[nodiscard]]
+constexpr auto ring_with_idle_state_rule() -> model_t
+  {
+  auto model{ring()};
+  model.state_rules = {idle()};
+  return model;
+  }
+
+[[nodiscard]]
+constexpr auto ring_with_idle_step_rule() -> model_t
+  {
+  auto model{ring()};
+  model.step_rules = {idle_step()};
+  return model;
+  }
+
+[[nodiscard]]
+constexpr auto bad_after_second_initial() -> model_t
+  {
+  return {
+    .initial = {0, 1},
+    .final = {0},
+    .edges = {{.from = 1, .to = bad, .event = event_e::a}},
+    .state_rules = {not_bad<node_t>()}
+  };
+  }
+
+[[nodiscard]]
+constexpr auto bad_initial() -> model_t
+  { return {.initial = {bad}, .final = {bad}, .edges = {}, .state_rules = {not_bad<node_t>()}}; }
+
+/// The bad state has no event either.
+[[nodiscard]]
+constexpr auto bad_dead_end() -> model_t
+  {
+  return {
+    .initial = {0},
+    .final = {},
+    .edges = {{.from = 0, .to = bad, .event = event_e::a}},
+    .state_rules = {not_bad<node_t>()}
+  };
+  }
+
+[[nodiscard]]
+constexpr auto without_initial() -> model_t
+  { return {.initial = {}, .final = {}, .edges = {}}; }
+
+[[nodiscard]]
+constexpr auto counter() -> counter_t
+  { return {}; }
+
+[[nodiscard]]
+constexpr auto limited_counter() -> limited_counter_t
+  { return {}; }
+
+[[nodiscard]]
+constexpr auto state_rule_without_holds() -> model_t
+  {
+  auto model{ring()};
+  model.state_rules = {{.name = "empty", .applies = nullptr, .holds = nullptr}};
+  return model;
+  }
+
+[[nodiscard]]
+constexpr auto step_rule_without_holds() -> model_t
+  {
+  auto model{ring()};
+  model.step_rules = {{.name = "empty step", .applies = nullptr, .holds = nullptr}};
+  return model;
+  }
+
+using maker_of_a_number_t = auto (*)() -> int;
+static_assert(static_check_test::concepts::model_maker<decltype(&ring)>);
+static_assert(not static_check_test::concepts::model_maker<maker_of_a_number_t>);
+static_assert(not static_check_test::concepts::model_maker<model_t>);
+
+// The texts for a person; the comparison with `explore` is in the last test.
+using static_check_test::is_text;
+static_assert(is_text<ring, wide>(""));
+static_assert(is_text<two_ways<node_t>, wide>("violation: not bad; events: b -> a"));
+static_assert(is_text<bad_initial, wide>("violation: not bad; in an initial state"));
+static_assert(is_text<dead_end, wide>("deadlock; events: a"));
+static_assert(is_text<ring, static_check_test::few_states>("bounded: max_states 3"));
+static_assert(is_text<ring, static_check_test::small_depth>("bounded: max_depth 2"));
+static_assert(is_text<ring, static_check_test::no_states>("invalid limits: max_states 0"));
+static_assert(is_text<ring_with_idle_state_rule, wide>("the rule never applied: idle"));
+static_assert(is_text<state_rule_without_holds, wide>("a rule without holds: empty"));
+static_assert(is_text<step_rule_without_holds, wide>("a rule without holds: empty step"));
+static_assert(is_text<without_initial, wide>("no initial states"));
+static_assert(is_text<ring, static_check_test::ring_size>(""));
+static_assert(is_text<ring, static_check_test::both_small>("bounded: max_depth 2"));
+static_assert(is_text<broken_after_limit, static_check_test::small_depth>("violation: no return; events: a -> a -> b"));
+static_assert(is_text<dead_end_after_limit, static_check_test::small_depth>("deadlock; events: b -> a"));
+static_assert(is_text<limited_counter, wide>("violation: below the last; events: a -> b"));
+static_assert(is_text<both_rules_broken, wide>("violation: no return; events: b"));
+static_assert(is_text<second_state_rule_broken, wide>("violation: not bad; events: b -> a"));
+static_assert(is_text<second_state_rule_idle, wide>("the rule never applied: idle"));
+static_assert(is_text<second_step_rule_broken, wide>("violation: no return; events: a -> a -> a -> b"));
+static_assert(is_text<second_step_rule_idle, wide>("the rule never applied: idle step"));
 
 suite<"explore"> const explore_suite{
   [] -> void
@@ -400,6 +654,31 @@ suite<"explore"> const explore_suite{
         << report.error().message();
       expect(throws<std::runtime_error>([] -> void { std::ignore = explore(throwing_t{ring()}, wide); }))
         << "the exception of the model was lost";
+    };
+
+    "the compiler finds the same as explore"_test = [] -> void
+    {
+      static_check_test::expect_same_for_all<
+        ring,
+        two_ways<node_t>,
+        dead_end,
+        final_end,
+        ring_without_return,
+        ring_with_idle_state_rule,
+        ring_with_idle_step_rule,
+        bad_after_second_initial,
+        bad_initial,
+        bad_dead_end,
+        without_initial,
+        counter,
+        limited_counter,
+        broken_after_limit,
+        dead_end_after_limit,
+        both_rules_broken,
+        second_state_rule_broken,
+        second_state_rule_idle,
+        second_step_rule_broken,
+        second_step_rule_idle>();
     };
   }
 };
