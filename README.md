@@ -13,7 +13,7 @@ job. Out of scope: properties like "it ends some day", threads, states on disk.
 
 ## Build
 
-Needed: clang 22, the C++ library of gcc 15 or newer, CMake 3.28, Ninja, Boost 1.92 from the system. simple_enum, glaze and,
+Needed: clang 22, the C++ library of gcc 15 or newer, CMake 3.28, Ninja, Boost 1.91 from the system. simple_enum, glaze and,
 for the tests, ut-ext come through CPM; `CPM_SOURCE_CACHE` names a cache of the downloads.
 
 ```sh
@@ -26,7 +26,39 @@ The preset `asan` builds with the address and undefined behaviour sanitizers. `c
 three steps. The presets `kdevelop-release` and `kdevelop-debug` name no build directory: KDevelop gives its own.
 
 In another project use `add_subdirectory` and link `state_explorer::state_explorer`; the tests and the benchmark are then
-off. They have the options `STATE_EXPLORER_ENABLE_TESTS` and `STATE_EXPLORER_ENABLE_BENCHMARKS`.
+off, and so are the installation rules. They have the options `STATE_EXPLORER_ENABLE_TESTS`,
+`STATE_EXPLORER_ENABLE_BENCHMARKS` and `STATE_EXPLORER_ENABLE_INSTALL`.
+
+## Installation as a package
+
+The package has the headers, a static library and a CMake package. It is built from a clone of the repository, in the
+version of the clone; a new version is `git pull` in the clone and the script of the system again. The scripts take no
+arguments and do not run git. The first build downloads the pinned dependencies; the Debian and Arch scripts check their sums. The tests run in
+every build of the Debian and Arch packages, on Gentoo with `USE=test`.
+
+| system | command | then |
+|---|---|---|
+| Gentoo | `packaging/gentoo/install-gentoo.sh` as root | `emerge` asks before the installation |
+| Debian with libstdc++ 15 | `packaging/debian/build-debian.sh` | the printed `apt-get install` command as root |
+| Arch Linux | `packaging/arch/build-arch.sh` as a regular account | the printed `pacman -U` command as root |
+
+On Gentoo the script copies the ebuild `dev-cpp/state_explorer` into the overlay `/usr/local/portage/overlay`. The Debian
+package is `libstate-explorer-dev`; the Debian and Arch scripts keep the packages in `~/.cache/state_explorer`. Way back:
+the previous package from that directory (Gentoo: the binary copy, the script prints the command), or removal of the
+package. `packaging/gentoo/test-ebuild.sh` tests the ebuild without an installation.
+
+Without a package: `cmake --install build/release --prefix DIRECTORY --component state_explorer`.
+
+A project uses the installed library like this:
+
+```cmake
+find_package(state_explorer 0.1 CONFIG REQUIRED)
+target_link_libraries(my_tests PRIVATE state_explorer::state_explorer)
+```
+
+The headers of the library include simple_enum, glaze and Boost. `find_package(state_explorer)` uses the targets
+`simple_enum::simple_enum` (or `simple_enum`) and `glaze::glaze` when the project already has them, for example from CPM
+before this call; only missing ones are looked for in the system. Boost 1.91 or newer comes from the system.
 
 ## A whole example
 

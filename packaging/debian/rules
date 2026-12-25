@@ -1,0 +1,42 @@
+#!/usr/bin/make -f
+# Build of the source package on the host of the installation: clang as in the presets and in the ebuild, the
+# dependencies of CPM from the component directories glaze, simple-enum, ut-ext and cpm of the source tree, no network
+# (FETCHCONTENT_FULLY_DISCONNECTED).
+
+# clang-22 when it is installed: clang can be an older version next to it
+CLANG_SUFFIX := $(if $(shell command -v clang++-22 2>/dev/null),-22)
+export CC = clang$(CLANG_SUFFIX)
+export CXX = clang++$(CLANG_SUFFIX)
+# The build type None of debhelper adds no NDEBUG: assert off as in the ebuild (also in the headers of the dependencies)
+export DEB_CPPFLAGS_MAINT_APPEND = -DNDEBUG
+# The static library must hold machine code: LTO objects work only with the same version of the compiler
+export DEB_BUILD_MAINT_OPTIONS = optimize=-lto
+
+CPM_VERSION = 0.43.2
+BUILD_DIRECTORY = obj-deb
+
+ifneq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+  ENABLE_TESTS = OFF
+else
+  ENABLE_TESTS = ON
+endif
+
+%:
+	dh $@ --buildsystem=cmake+ninja --builddirectory=$(BUILD_DIRECTORY)
+
+# get_cpm.cmake reads CPM.cmake from CPM_SOURCE_CACHE/cpm/ and checks its SHA-256
+override_dh_auto_configure:
+	mkdir -p $(CURDIR)/$(BUILD_DIRECTORY)-cpm/cpm
+	cp $(CURDIR)/cpm/CPM.cmake $(CURDIR)/$(BUILD_DIRECTORY)-cpm/cpm/CPM_$(CPM_VERSION).cmake
+	dh_auto_configure -- \
+		-DSTATE_EXPLORER_ENABLE_TESTS=$(ENABLE_TESTS) \
+		-DSTATE_EXPLORER_ENABLE_BENCHMARKS=OFF \
+		-DCPM_SOURCE_CACHE=$(CURDIR)/$(BUILD_DIRECTORY)-cpm \
+		-DCPM_glaze_SOURCE=$(CURDIR)/glaze \
+		-DCPM_simple_enum_SOURCE=$(CURDIR)/simple-enum \
+		-DCPM_ut_SOURCE=$(CURDIR)/ut-ext \
+		-DFETCHCONTENT_FULLY_DISCONNECTED=ON
+
+# Only the component state_explorer: ut-ext brings its own install rules, which do not belong to this package
+override_dh_auto_install:
+	DESTDIR=$(CURDIR)/debian/libstate-explorer-dev cmake --install $(CURDIR)/$(BUILD_DIRECTORY) --component state_explorer

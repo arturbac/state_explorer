@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<!-- maintainer-needed -->
+	<longdescription>
+		C++23 library that goes through all runs of a model, looks for broken rules and compares the model with the real
+		code step by step: headers, a static library and the CMake package state_explorer.
+	</longdescription>
+</pkgmetadata>

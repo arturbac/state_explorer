@@ -1,0 +1,37 @@
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+
+# A target that the project already has, for example from CPM, is used; only a missing one is looked for in the system.
+# simple_enum added by CPM has no name with a namespace.
+if(TARGET simple_enum AND NOT TARGET simple_enum::simple_enum)
+  add_library(simple_enum::simple_enum ALIAS simple_enum)
+endif()
+if(NOT TARGET simple_enum::simple_enum)
+  find_dependency(simple_enum 0.9.5)
+endif()
+if(NOT TARGET glaze::glaze)
+  find_dependency(glaze)
+endif()
+find_dependency(Boost @STATE_EXPLORER_BOOST_VERSION@ CONFIG COMPONENTS headers)
+
+# With DOWNLOAD_ONLY CPM answers find_package, but there is no target.
+if(NOT TARGET simple_enum::simple_enum OR NOT TARGET glaze::glaze)
+  set(${CMAKE_FIND_PACKAGE_NAME}_FOUND FALSE)
+  set(${CMAKE_FIND_PACKAGE_NAME}_NOT_FOUND_MESSAGE
+      "state_explorer needs the targets simple_enum::simple_enum and glaze::glaze before find_package(state_explorer)")
+  return()
+endif()
+
+if(NOT TARGET state_explorer::state_explorer)
+  add_library(state_explorer::state_explorer STATIC IMPORTED)
+  set_target_properties(
+    state_explorer::state_explorer
+    PROPERTIES
+      IMPORTED_LOCATION "@PACKAGE_STATE_EXPLORER_LIBRARY@"
+      INTERFACE_COMPILE_FEATURES cxx_std_23
+      INTERFACE_INCLUDE_DIRECTORIES "@PACKAGE_CMAKE_INSTALL_INCLUDEDIR@"
+      INTERFACE_LINK_LIBRARIES "simple_enum::simple_enum;glaze::glaze;Boost::headers")
+endif()
+
+check_required_components(state_explorer)
