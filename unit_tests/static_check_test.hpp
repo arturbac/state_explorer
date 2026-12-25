@@ -100,6 +100,9 @@ void expect_same()
 inline constexpr state_explorer::limits_t wide{.max_states = 1'000, .max_depth = 100};
 inline constexpr state_explorer::limits_t few_states{.max_states = 3, .max_depth = 100};
 inline constexpr state_explorer::limits_t small_depth{.max_states = 1'000, .max_depth = 2};
+inline constexpr state_explorer::limits_t both_small{.max_states = 3, .max_depth = 2};
+/// Four states, depth 3: equal to the ring of explore_ut.cc.
+inline constexpr state_explorer::limits_t ring_size{.max_states = 4, .max_depth = 3};
 inline constexpr state_explorer::limits_t no_states{.max_states = 0, .max_depth = 100};
 
 /// Every model with every pair of limits.
@@ -110,6 +113,8 @@ void expect_same_for_all()
   with_limits.template operator()<wide>();
   with_limits.template operator()<few_states>();
   with_limits.template operator()<small_depth>();
+  with_limits.template operator()<both_small>();
+  with_limits.template operator()<ring_size>();
   with_limits.template operator()<no_states>();
   }
   }  // namespace static_check_test

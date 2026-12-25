@@ -240,7 +240,8 @@ z_close_session -> o_open_session
   least once. The compiler has no place for a warning, so a rule that checked nothing and a reached limit give false.
 - `why_not_checked` gives the reason, and nothing for a checked model. It does not list the event kinds that never happened;
   `explore` does.
-- Use it for up to about 100 states. A larger model exceeds the limit of steps of the compiler; explore it in a test.
+- Use it for up to about 100 states. The compiler has a limit of steps; many events in a state and a large state bring it
+  closer. clang then says `constexpr evaluation hit maximum step limit`: explore such a model in a test.
 - Put the check in a `.cc` file, not in a header: every file that includes the header pays for its compilation.
 - A computed message of `static_assert` belongs to C++26; clang warns with `-Wc++26-extensions`. Without the second argument
   the check is the same, only without the reason.

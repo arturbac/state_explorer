@@ -143,6 +143,14 @@ struct counter_t
   static constexpr auto is_final(node_t const & state) -> bool { return state.id == last; }
   };
 
+/// The counter must not reach its last state.
+struct limited_counter_t : counter_t
+  {
+  static constexpr std::array state_rules{state_explorer::state_rule_t<node_t>{
+    .name = "below the last", .applies = nullptr, .holds = [](node_t const & state) -> bool { return state.id < last; }
+  }};
+  };
+
 struct out_of_memory_t : model_t
   {
   [[noreturn]]
@@ -225,17 +233,134 @@ constexpr auto final_end() -> model_t
   return model;
   }
 
+[[nodiscard]]
+constexpr auto no_return() -> model_t::step_rule_t
+  {
+  return {
+    .name = "no return",
+    .applies = nullptr,
+    .holds = [](node_t const &, event_e const & event, outcome_e const &, node_t const &) -> bool
+    { return event != event_e::b; }
+  };
+  }
+
+[[nodiscard]]
+constexpr auto idle() -> model_t::state_rule_t
+  {
+  return {
+    .name = "idle",
+    .applies = [](node_t const & state) -> bool { return state.id == bad; },
+    .holds = [](node_t const &) -> bool { return false; }
+  };
+  }
+
+[[nodiscard]]
+constexpr auto idle_step() -> model_t::step_rule_t
+  {
+  return {
+    .name = "idle step",
+    .applies = [](node_t const &, event_e const & event, outcome_e const &, node_t const &) -> bool
+    { return event == event_e::c; },
+    .holds = [](node_t const &, event_e const &, outcome_e const &, node_t const &) -> bool { return false; }
+  };
+  }
+
+/// Never broken; it stands before the rule that a test is about.
+[[nodiscard]]
+constexpr auto kept() -> model_t::state_rule_t
+  {
+  return {.name = "kept", .applies = nullptr, .holds = [](node_t const & state) -> bool { return state.id >= 0; }};
+  }
+
+[[nodiscard]]
+constexpr auto kept_step() -> model_t::step_rule_t
+  {
+  return {
+    .name = "kept step",
+    .applies = nullptr,
+    .holds = [](node_t const & before, event_e const &, outcome_e const &, node_t const &) -> bool
+    { return before.id >= 0; }
+  };
+  }
+
 /// The last step of the ring, which leads to a known state, breaks a step rule.
 [[nodiscard]]
 constexpr auto ring_without_return() -> model_t
   {
   auto model{ring()};
-  model.step_rules = {
-    {.name = "no return",
-     .applies = nullptr,
-     .holds = [](node_t const &, event_e const & event, outcome_e const &, node_t const &) -> bool
-     { return event != event_e::b; }}
+  model.step_rules = {no_return()};
+  return model;
+  }
+
+/// With the depth 2 the step 2 -> 3 is beyond the limit, and only then 2 -> 0 breaks the rule.
+[[nodiscard]]
+constexpr auto broken_after_limit() -> model_t
+  {
+  auto model{ring_without_return()};
+  model.edges.push_back({.from = 2, .to = 0, .event = event_e::b});
+  return model;
+  }
+
+/// With the depth 2 the step 3 -> 4 is beyond the limit, and only then the state `dead` has no event.
+[[nodiscard]]
+constexpr auto dead_end_after_limit() -> model_t
+  {
+  constexpr int dead{5};
+  return {
+    .initial = {0},
+    .final = {},
+    .edges = {
+      {.from = 0, .to = 1, .event = event_e::a},
+      {.from = 0, .to = 2, .event = event_e::b},
+      {.from = 1, .to = 3, .event = event_e::a},
+      {.from = 2, .to = dead, .event = event_e::a},
+      {.from = 3, .to = 4, .event = event_e::a}
+    }
   };
+  }
+
+/// One step breaks a step rule and leads to a state that breaks a state rule.
+[[nodiscard]]
+constexpr auto both_rules_broken() -> model_t
+  {
+  return {
+    .initial = {0},
+    .final = {bad},
+    .edges = {{.from = 0, .to = bad, .event = event_e::b}},
+    .state_rules = {not_bad<node_t>()},
+    .step_rules = {no_return()}
+  };
+  }
+
+[[nodiscard]]
+constexpr auto second_state_rule_broken() -> model_t
+  {
+  auto model{two_ways<node_t>()};
+  model.state_rules = {kept(), not_bad<node_t>()};
+  return model;
+  }
+
+[[nodiscard]]
+constexpr auto second_state_rule_idle() -> model_t
+  {
+  auto model{ring()};
+  model.state_rules = {kept(), idle()};
+  return model;
+  }
+
+[[nodiscard]]
+constexpr auto second_step_rule_broken() -> model_t
+  {
+  auto model{ring()};
+  model.step_rules = {kept_step(), no_return()};
+  return model;
+  }
+
+[[nodiscard]]
+constexpr auto second_step_rule_idle() -> model_t
+  {
+  auto model{ring()};
+  model.step_rules = {kept_step(), idle_step()};
   return model;
   }
 
@@ -243,11 +368,7 @@ constexpr auto ring_without_return() -> model_t
 constexpr auto ring_with_idle_state_rule() -> model_t
   {
   auto model{ring()};
-  model.state_rules = {
-    {.name = "idle",
-     .applies = [](node_t const & state) -> bool { return state.id == bad; },
-     .holds = [](node_t const &) -> bool { return false; }}
-  };
+  model.state_rules = {idle()};
   return model;
   }
 
@@ -255,12 +376,7 @@ constexpr auto ring_with_idle_state_rule() -> model_t
 constexpr auto ring_with_idle_step_rule() -> model_t
   {
   auto model{ring()};
-  model.step_rules = {
-    {.name = "idle step",
-     .applies = [](node_t const &, event_e const & event, outcome_e const &, node_t const &) -> bool
-     { return event == event_e::c; },
-     .holds = [](node_t const &, event_e const &, outcome_e const &, node_t const &) -> bool { return false; }}
-  };
+  model.step_rules = {idle_step()};
   return model;
   }
 
@@ -300,6 +416,10 @@ constexpr auto counter() -> counter_t
   { return {}; }
 
 [[nodiscard]]
+constexpr auto limited_counter() -> limited_counter_t
+  { return {}; }
+
+[[nodiscard]]
 constexpr auto state_rule_without_holds() -> model_t
   {
   auto model{ring()};
@@ -333,6 +453,16 @@ static_assert(is_text<ring_with_idle_state_rule, wide>("the rule never applied: 
 static_assert(is_text<state_rule_without_holds, wide>("a rule without holds: empty"));
 static_assert(is_text<step_rule_without_holds, wide>("a rule without holds: empty step"));
 static_assert(is_text<without_initial, wide>("no initial states"));
+static_assert(is_text<ring, static_check_test::ring_size>(""));
+static_assert(is_text<ring, static_check_test::both_small>("bounded: max_depth 2"));
+static_assert(is_text<broken_after_limit, static_check_test::small_depth>("violation: no return; events: a -> a -> b"));
+static_assert(is_text<dead_end_after_limit, static_check_test::small_depth>("deadlock; events: b -> a"));
+static_assert(is_text<limited_counter, wide>("violation: below the last; events: a -> b"));
+static_assert(is_text<both_rules_broken, wide>("violation: no return; events: b"));
+static_assert(is_text<second_state_rule_broken, wide>("violation: not bad; events: b -> a"));
+static_assert(is_text<second_state_rule_idle, wide>("the rule never applied: idle"));
+static_assert(is_text<second_step_rule_broken, wide>("violation: no return; events: a -> a -> a -> b"));
+static_assert(is_text<second_step_rule_idle, wide>("the rule never applied: idle step"));
 
 suite<"explore"> const explore_suite{
   [] -> void
@@ -540,7 +670,15 @@ suite<"explore"> const explore_suite{
         bad_initial,
         bad_dead_end,
         without_initial,
-        counter>();
+        counter,
+        limited_counter,
+        broken_after_limit,
+        dead_end_after_limit,
+        both_rules_broken,
+        second_state_rule_broken,
+        second_state_rule_idle,
+        second_step_rule_broken,
+        second_step_rule_idle>();
     };
   }
 };

@@ -127,7 +127,7 @@ private:
       {
       if(rule.holds == nullptr)
         return stop(finding_e::rule_without_holds, rule.name);
-      counts.push_back({.uses = 0U});
+      counts.emplace_back(0U);
       }
     return true;
     }
@@ -175,7 +175,7 @@ private:
         if(is_broken(rule, count, state, event, next.outcome, next.state))
           {
           result_.events = events_to(current);
-          result_.events.push_back(kind_of(event));
+          result_.events.emplace_back(kind_of(event));
           return stop(finding_e::violation, rule.name);
           }
     return visit(
@@ -196,7 +196,7 @@ private:
       }
     if(nodes_.size() == limits_.max_states)
       return stop(finding_e::max_states_reached, {});
-    nodes_.push_back(node);
+    nodes_.emplace_back(node);
     for(auto && [rule, count]: std::views::zip(model_->state_rules, state_rule_counts_))
       if(is_broken(rule, count, node.state))
         {
@@ -238,8 +238,10 @@ private:
   constexpr auto events_to(std::size_t index) const -> std::vector<kind_t>
     {
     std::vector<kind_t> events;
+    // One more for the event that `take_step` adds.
+    events.reserve(nodes_.at(index).depth + 1U);
     for(; nodes_.at(index).depth != 0U; index = nodes_.at(index).parent)
-      events.push_back(nodes_.at(index).kind);
+      events.emplace_back(nodes_.at(index).kind);
     std::ranges::reverse(events);
     return events;
     }
