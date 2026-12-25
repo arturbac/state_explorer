@@ -1,7 +1,7 @@
 name: CI artifacts cleanup
 
 # After a merge: deletes the artifacts of all pull_request runs of the merged branch. A pull request closed without a merge
-# and the runs of main keep theirs until retention-days of ci.yml.
+# and the runs started by hand keep theirs until retention-days of ci.yml.
 on:
   pull_request:
     types: [ closed ]

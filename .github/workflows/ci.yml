@@ -1,14 +1,13 @@
 name: C++ CI
 
+# A merge does not start it again: the squash of a pull request has the content that was checked. By hand on main it checks a new
+# version of the tools and renews the caches that all pull requests can read.
 on:
-  push:
-    branches: [ "main" ]
-    paths-ignore:
-      - 'README.md'
-
   pull_request:
     paths-ignore:
       - 'README.md'
+
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -103,9 +102,9 @@ jobs:
           if [ -f "build/${{ matrix.preset }}/$f" ]; then cp "build/${{ matrix.preset }}/$f" "ci-logs/files_${f//\//_}"; fi
         done
 
-    # Deleted after the merge of the pull request by ci-artifacts-cleanup.yml; a run of main leaves only the logs of a failure
+    # Deleted after the merge of the pull request by ci-artifacts-cleanup.yml; the ones of a run by hand stay for retention-days
     - name: Upload logs
-      if: always() && (github.event_name == 'pull_request' || failure())
+      if: always()
       uses: actions/upload-artifact@v6
       with:
         name: ci-logs-clang-${{ matrix.version }}-${{ matrix.preset }}
