@@ -1,6 +1,7 @@
 #pragma once
 
 #include <simple_enum/generic_error_category.hpp>
+#include <simple_enum/std_format.hpp>
 #include <cstdint>
 
 namespace state_explorer

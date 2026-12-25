@@ -104,7 +104,7 @@ namespace
       std::println(
         stderr,
         "wrong result: {}, states {} of {}, transitions {} of {}, depth {} of {}",
-        simple_enum::enum_name(report->verdict),
+        report->verdict,
         found.states,
         expected.states,
         found.transitions,

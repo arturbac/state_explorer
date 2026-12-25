@@ -59,13 +59,7 @@ void append_rule_use(text_buffer_t & buffer, rule_use_t const & use, verdict_e v
   {
   if(use.uses == 0U)
     buffer.text += "WARNING: ";
-  std::format_to(
-    std::back_inserter(buffer.text),
-    "rule \"{}\": applied in {} {}s",
-    use.name,
-    use.uses,
-    simple_enum::enum_name(use.scope)
-  );
+  std::format_to(std::back_inserter(buffer.text), "rule \"{}\": applied in {} {}s", use.name, use.uses, use.scope);
   if(use.uses == 0U)
     buffer.text
       += verdict == verdict_e::complete ? ", it checked nothing" : " of the explored part, it checked nothing";
@@ -81,8 +75,7 @@ auto headline(verdict_e verdict, std::string_view broken_rule, std::optional<rea
     case verdict_e::violation: return std::format("VIOLATION: {}", broken_rule);
     case verdict_e::deadlock:  return "DEADLOCK";
     case verdict_e::bounded:
-      return limit.has_value() ? std::format("BOUNDED: {} {}", simple_enum::enum_name(limit->limit), limit->value)
-                               : "BOUNDED";
+      return limit.has_value() ? std::format("BOUNDED: {} {}", limit->limit, limit->value) : "BOUNDED";
     }
   std::unreachable();
   }
@@ -94,10 +87,9 @@ auto headline(comparison_e verdict, std::optional<compared_e> different, std::op
     {
     case comparison_e::match: return "MATCH";
     case comparison_e::match_bounded:
-      return limit.has_value() ? std::format("MATCH BOUNDED: {} {}", simple_enum::enum_name(limit->limit), limit->value)
-                               : "MATCH BOUNDED";
+      return limit.has_value() ? std::format("MATCH BOUNDED: {} {}", limit->limit, limit->value) : "MATCH BOUNDED";
     case comparison_e::difference:
-      return different.has_value() ? std::format("DIFFERENCE: {}", simple_enum::enum_name(*different)) : "DIFFERENCE";
+      return different.has_value() ? std::format("DIFFERENCE: {}", *different) : "DIFFERENCE";
     }
   std::unreachable();
   }

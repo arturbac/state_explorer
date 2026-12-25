@@ -143,7 +143,7 @@ auto to_text(comparison_report_t<model_type> const & report) -> std::string
     "{}\ncompared without a difference: {} {}, longest sequence {}\n{}",
     detail::headline(report.verdict, different, report.limit),
     report.compared,
-    simple_enum::enum_name(report.unit),
+    report.unit,
     report.longest,
     values_text.text
   );

@@ -2,6 +2,7 @@
 
 #include <state_explorer/concepts.h>
 #include <simple_enum/simple_enum.hpp>
+#include <simple_enum/std_format.hpp>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
