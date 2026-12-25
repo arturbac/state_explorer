@@ -93,19 +93,19 @@ struct model_t
         if(s.revoke != revoke_e::before_mark)
           {
           s.login = login_e::refused;
-          return {s, outcome_e::token_revoked};
+          return {.state = s, .outcome = outcome_e::token_revoked};
           }
         s.login = login_e::checked;
-        return {s, outcome_e::done};
+        return {.state = s, .outcome = outcome_e::done};
       case event_e::o_open_session:
         s.login = login_e::finished;
         s.session_open = true;
-        return {s, outcome_e::done};
-      case event_e::u_mark_token: s.revoke = revoke_e::marked; return {s, outcome_e::done};
+        return {.state = s, .outcome = outcome_e::done};
+      case event_e::u_mark_token: s.revoke = revoke_e::marked; return {.state = s, .outcome = outcome_e::done};
       case event_e::z_close_session:
         s.revoke = revoke_e::finished;
         s.session_open = false;
-        return {s, outcome_e::done};
+        return {.state = s, .outcome = outcome_e::done};
       }
     std::unreachable();
     }
@@ -115,7 +115,7 @@ struct model_t
   static constexpr std::array state_rules{state_explorer::state_rule_t<state_t>{
     .name = "no open session after revocation",
     .applies = both_finished,
-    .holds = [](state_t const & s) { return not s.session_open; }
+    .holds = [](state_t const & s) -> bool { return not s.session_open; }
   }};
 
   static constexpr state_explorer::no_step_rules_t step_rules{};
@@ -132,9 +132,9 @@ using login_race::outcome_e;
 namespace
   {
 suite<"login race"> const login_race_suite{
-  []
+  [] -> void
   {
-    "the known sequence S, U, Z, O leaves a session open"_test = []
+    "the known sequence S, U, Z, O leaves a session open"_test = [] -> void
     {
       auto state{model_t::initial_states().front()};
       for(event_e const event:
@@ -152,7 +152,7 @@ suite<"login race"> const login_race_suite{
       expect(not rule.holds(state)) << "the rule holds, but the session is open";
     };
 
-    "a check after the mark is refused and ends the login"_test = []
+    "a check after the mark is refused and ends the login"_test = [] -> void
     {
       auto const marked{model_t::step(model_t::initial_states().front(), event_e::u_mark_token).state};
       auto const refused{model_t::step(marked, event_e::s_check_token)};

@@ -8,16 +8,16 @@ using state_explorer::exploration_error_e;
 namespace
   {
 suite<"errors"> const errors_suite{
-  []
+  [] -> void
   {
-    "an error is never the value 0"_test = []
+    "an error is never the value 0"_test = [] -> void
     {
       std::error_code const code{simple_enum::make_error_code(exploration_error_e::invalid_limits)};
       expect(bool(code)) << "expected an error, value" << code.value();
       expect(code.value() == 1_i) << "value" << code.value();
     };
 
-    "the message names the error"_test = []
+    "the message names the error"_test = [] -> void
     {
       std::error_code const code{simple_enum::make_error_code(exploration_error_e::out_of_memory)};
       expect(not code.message().empty()) << "empty message";
