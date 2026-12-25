@@ -82,7 +82,7 @@ struct trace_step_t
   outcome_type outcome;  // NOLINT(clang-diagnostic-padded): the model gives the types, no order fits all
   };
 
-/// The shortest sequence that leads to a violation or a deadlock.
+/// The shortest sequence that leads to a violation, a deadlock or a difference.
 template<concepts::model model_type>
 struct trace_t
   {

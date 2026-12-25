@@ -105,7 +105,8 @@ auto path_comparison_t<model_type, maker_type>::run() -> result_t
 template<concepts::observed_model model_type, concepts::subject_maker_for<model_type> maker_type>
 auto path_comparison_t<model_type, maker_type>::compare_initial(state_t const & initial_state) -> bool
   {
-  difference_ = first_difference(*model_, *make_subject_, initial_state, {});
+  auto subject{(*make_subject_)(initial_state)};
+  difference_ = initial_difference(*model_, subject, initial_state);
   return not difference_.has_value();
   }
 
@@ -170,8 +171,7 @@ auto path_comparison_t<model_type, maker_type>::reversed_events(state_t const & 
 template<concepts::observed_model model_type, concepts::subject_maker_for<model_type> maker_type>
 auto path_comparison_t<model_type, maker_type>::take_report() -> comparison_report_t<model_type>
   {
-  comparison_e const without_difference{limit_.has_value() ? comparison_e::match_bounded : comparison_e::match};
-  comparison_e const verdict{difference_.has_value() ? comparison_e::difference : without_difference};
+  comparison_e const verdict{verdict_of(difference_.has_value(), limit_.has_value())};
   return {
     .difference = std::move(difference_),
     .limit = limit_,

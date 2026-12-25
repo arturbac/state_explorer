@@ -78,8 +78,8 @@ struct observation_t
   auto operator==(observation_t const &) const -> bool = default;
   };
 
-/// Counted by hand: 3 events in `free`, 5 in `held` and 3 in `overdue`, so there are 3 paths of length 1, 11 of
-/// length 2 and 43 of length 3.
+/// The longest of the shortest ways to a state has 2 steps. Counted by hand: 3 events in `free`, 5 in `held` and 3 in
+/// `overdue`, so there are 3 paths of length 1, 11 of length 2 and 43 of length 3.
 struct model_t
   {
   using state_t = compare_ut::state_t;
@@ -281,6 +281,20 @@ struct keeps_lease_t
     }
   };
 
+/// A free lease is reported as the lease of somebody else.
+struct refuses_wrongly_t
+  {
+  static auto start(registry_t & registry, int client) -> outcome_t { return registry.start(client); }
+
+  static auto end(registry_t & registry, int client) -> outcome_t
+    {
+    auto outcome{registry.end(client)};
+    if(outcome.result == result_e::not_held)
+      outcome.result = result_e::not_owner;
+    return outcome;
+    }
+  };
+
 struct out_of_memory_t
   {
   [[noreturn]]
@@ -355,14 +369,18 @@ private:
 using namespace boost::ut;
 using namespace compare_ut;
 using state_explorer::compare_paths;
+using state_explorer::compare_transitions;
 using state_explorer::comparison_e;
 using state_explorer::exploration_error_e;
 using state_explorer::limit_e;
+using state_explorer::limits_t;
 using state_explorer::path_limits_t;
 using state_explorer::to_text;
 
 namespace
   {
+constexpr limits_t wide{.max_states = 100, .max_depth = 100};
+constexpr std::size_t transitions{3 + 5 + 3};
 constexpr path_limits_t three_steps{.max_length = 3, .max_paths = 1'000};
 constexpr std::size_t paths_to_2{3 + 11};
 constexpr std::size_t paths_to_3{paths_to_2 + 43};
@@ -528,6 +546,127 @@ suite<"compare_paths"> const compare_paths_suite{
       expect(
         throws<std::runtime_error>(
           [] -> void { std::ignore = compare_paths(model_t{}, make_subject<throwing_t>, three_steps); }
+        )
+      ) << "the exception of the subject was lost";
+    };
+  }
+};
+
+static_assert(state_explorer::detail::verdict_of(false, false) == comparison_e::match);
+static_assert(state_explorer::detail::verdict_of(false, true) == comparison_e::match_bounded);
+static_assert(state_explorer::detail::verdict_of(true, true) == comparison_e::difference);
+
+suite<"compare_transitions"> const compare_transitions_suite{
+  [] -> void
+  {
+    "P3: a defect that needs three steps"_test = [] -> void
+    {
+      auto const report{compare_transitions(model_t{}, make_subject<ignores_deadline_t>, wide)};
+      expect(fatal(report.has_value())) << "an error instead of a report";
+      expect(report->verdict == comparison_e::difference) << to_text(*report);
+      expect(differs_after(*report, {event_e::start, event_e::time_after_deadline, event_e::end_by_owner}))
+        << to_text(*report);
+    };
+
+    "P4: the right code"_test = [] -> void
+    {
+      auto const report{compare_transitions(model_t{}, make_subject<right_code_t>, wide)};
+      expect(fatal(report.has_value())) << "an error instead of a report";
+      expect(report->verdict == comparison_e::match and not report->difference.has_value()) << to_text(*report);
+      expect(report->compared == transitions and report->longest == 3_ul) << to_text(*report);
+      expect(to_text(*report) == "MATCH\ncompared without a difference: 11 transitions, longest sequence 3\n")
+        << to_text(*report);
+    };
+
+    "P10: a defect only on the second way to a state is not seen"_test = [] -> void
+    {
+      auto const report{compare_transitions(model_t{}, make_subject<gives_one_lease_t>, wide)};
+      expect(fatal(report.has_value())) << "an error instead of a report";
+      expect(report->verdict == comparison_e::match and report->compared == transitions) << to_text(*report);
+    };
+
+    "P11: the code accepts a call that the model refuses"_test = [] -> void
+    {
+      auto const report{compare_transitions(model_t{}, make_subject<accepts_stranger_t>, wide)};
+      expect(fatal(report.has_value())) << "an error instead of a report";
+      expect(differs_after(*report, {event_e::start, event_e::end_by_stranger})) << to_text(*report);
+      expect(std::holds_alternative<outcome_values_t>(report->difference->values)) << to_text(*report);
+    };
+
+    "P12: the code gives another effect in the same state"_test = [] -> void
+    {
+      auto const report{compare_transitions(model_t{}, make_subject<loses_effect_t>, wide)};
+      expect(fatal(report.has_value())) << "an error instead of a report";
+      expect(differs_after(*report, {event_e::start, event_e::end_by_owner})) << to_text(*report);
+      expect(std::holds_alternative<outcome_values_t>(report->difference->values)) << to_text(*report);
+    };
+
+    "a different initial observation"_test = [] -> void
+    {
+      auto const report{compare_transitions(model_t{}, make_held, wide)};
+      expect(fatal(report.has_value())) << "an error instead of a report";
+      expect(differs_after(*report, {}) and report->compared == 0_ul) << to_text(*report);
+    };
+
+    "a limit of states equal to the model and smaller by one"_test = [] -> void
+    {
+      auto const equal{compare_transitions(model_t{}, make_subject<right_code_t>, {.max_states = 3, .max_depth = 100})};
+      auto const smaller{
+        compare_transitions(model_t{}, make_subject<right_code_t>, {.max_states = 2, .max_depth = 100})
+      };
+      expect(fatal(equal.has_value() and smaller.has_value())) << "an error instead of a report";
+      expect(equal->verdict == comparison_e::match and equal->compared == transitions) << to_text(*equal);
+      expect(smaller->verdict == comparison_e::match_bounded) << to_text(*smaller);
+      // 3 from `free` and 3 from `held`; the third one leads to the state that is too many.
+      expect(smaller->compared == 6_ul and smaller->longest == 2_ul) << to_text(*smaller);
+      expect(to_text(*smaller).starts_with("MATCH BOUNDED: max_states 2\n")) << to_text(*smaller);
+    };
+
+    "a limit of depth equal to the model and smaller by one"_test = [] -> void
+    {
+      auto const equal{compare_transitions(model_t{}, make_subject<right_code_t>, {.max_states = 100, .max_depth = 2})};
+      auto const smaller{
+        compare_transitions(model_t{}, make_subject<right_code_t>, {.max_states = 100, .max_depth = 1})
+      };
+      expect(fatal(equal.has_value() and smaller.has_value())) << "an error instead of a report";
+      expect(equal->verdict == comparison_e::match and equal->compared == transitions) << to_text(*equal);
+      expect(smaller->verdict == comparison_e::match_bounded and smaller->compared == 8_ul) << to_text(*smaller);
+      expect(to_text(*smaller).starts_with("MATCH BOUNDED: max_depth 1\n")) << to_text(*smaller);
+    };
+
+    "a difference after a reached limit has no limit in the report"_test = [] -> void
+    {
+      // With depth 0 only the events of `free` are taken; the last two are wrong after the first one hit the limit.
+      auto const report{
+        compare_transitions(model_t{}, make_subject<refuses_wrongly_t>, {.max_states = 100, .max_depth = 0})
+      };
+      expect(fatal(report.has_value())) << "an error instead of a report";
+      expect(report->verdict == comparison_e::difference and not report->limit.has_value()) << to_text(*report);
+      expect(differs_after(*report, {event_e::end_by_owner})) << to_text(*report);
+    };
+
+    "an execution error is not a report"_test = [] -> void
+    {
+      expect(
+        compare_transitions(model_t{}, make_subject<right_code_t>, {.max_states = 0, .max_depth = 1})
+          .error_or(std::error_code{})
+        == simple_enum::make_error_code(exploration_error_e::invalid_limits)
+      ) << "limit of 0 states";
+      expect(
+        compare_transitions(without_initial_states_t{}, make_subject<right_code_t>, wide).error_or(std::error_code{})
+        == simple_enum::make_error_code(exploration_error_e::no_initial_states)
+      ) << "no initial states";
+    };
+
+    "std::bad_alloc is an error, another exception goes to the caller"_test = [] -> void
+    {
+      expect(
+        compare_transitions(model_t{}, make_subject<out_of_memory_t>, wide).error_or(std::error_code{})
+        == simple_enum::make_error_code(exploration_error_e::out_of_memory)
+      ) << "std::bad_alloc";
+      expect(
+        throws<std::runtime_error>(
+          [] -> void { std::ignore = compare_transitions(model_t{}, make_subject<throwing_t>, wide); }
         )
       ) << "the exception of the subject was lost";
     };
