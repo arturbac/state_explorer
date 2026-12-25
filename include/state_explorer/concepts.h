@@ -85,6 +85,13 @@ concept has_events = requires(type const & model, type::state_t const & state) {
   { model.events(state) } -> range_of<typename type::event_t>;
 };
 
+/// A rule whose predicates take these arguments.
+template<typename rule_type, typename... argument_types>
+concept rule_for = requires(rule_type const & rule, argument_types const &... arguments) {
+  { rule.applies(arguments...) } -> std::same_as<bool>;
+    { rule.holds(arguments...) } -> std::same_as<bool>;
+};
+
 template<typename rules, typename type>
 concept step_rules_of
   = std::same_as<rules, no_step_rules_t>

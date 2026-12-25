@@ -10,11 +10,12 @@ enum struct exploration_error_e : uint8_t
   {
   invalid_limits = 1,
   no_initial_states,
-  out_of_memory
+  out_of_memory,
+  invalid_rule
   };
 
 consteval auto adl_enum_bounds(exploration_error_e)
-  { return simple_enum::adl_info{exploration_error_e::invalid_limits, exploration_error_e::out_of_memory, true}; }
+  { return simple_enum::adl_info{exploration_error_e::invalid_limits, exploration_error_e::invalid_rule, true}; }
 
 using simple_enum::expected_ec;
   }  // namespace state_explorer

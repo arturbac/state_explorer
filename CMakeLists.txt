@@ -16,7 +16,7 @@ option(STATE_EXPLORER_ENABLE_TESTS "Build the unit tests" ${PROJECT_IS_TOP_LEVEL
 include(cmake/dependencies.cmake)
 include(cmake/warnings.cmake)
 
-add_library(state_explorer STATIC src/errors.cc)
+add_library(state_explorer STATIC src/errors.cc src/to_text.cc)
 add_library(state_explorer::state_explorer ALIAS state_explorer)
 target_include_directories(state_explorer PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 target_link_libraries(

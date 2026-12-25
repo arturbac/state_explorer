@@ -165,6 +165,10 @@ static_assert(not concepts::has_possible<with_events_t>);
 static_assert(concepts::has_events<with_events_t>);
 static_assert(not concepts::has_events<with_possible_t<state_t>>);
 
+static_assert(concepts::rule_for<state_rule_t<state_t>, state_t>);
+static_assert(not concepts::rule_for<state_rule_t<state_t>, state_t, state_t>);
+static_assert(not concepts::rule_for<state_t, state_t>);
+
 static_assert(concepts::step_rules_of<no_step_rules_t, with_events_t>);
 static_assert(concepts::step_rules_of<
               std::array<state_explorer::step_rule_t<state_t, event_with_parameter_t, event_e>, 1>,
