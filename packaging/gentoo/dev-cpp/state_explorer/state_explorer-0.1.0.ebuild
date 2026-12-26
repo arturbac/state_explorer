@@ -42,7 +42,7 @@ RESTRICT="fetch mirror !test? ( test )"
 
 # The installed headers include Boost, simple_enum and glaze; the last two come from the project that uses the library
 # (CPM) or from the system.
-RDEPEND=">=dev-libs/boost-1.91.0"
+RDEPEND=">=dev-libs/boost-1.89.0"
 DEPEND="${RDEPEND}"
 BDEPEND="
 	>=dev-build/cmake-3.28

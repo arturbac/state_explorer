@@ -35,7 +35,7 @@ if(TARGET glaze_glaze)
 endif()
 
 # Also in the installed package configuration.
-set(STATE_EXPLORER_BOOST_VERSION 1.91)
+set(STATE_EXPLORER_BOOST_VERSION 1.89)
 find_package(Boost ${STATE_EXPLORER_BOOST_VERSION} CONFIG REQUIRED COMPONENTS headers)
 
 if(STATE_EXPLORER_ENABLE_TESTS)
