@@ -13,7 +13,7 @@ job. Out of scope: properties like "it ends some day", threads, states on disk.
 
 ## Build
 
-Needed: clang 22, the C++ library of gcc 15 or newer, CMake 3.28, Ninja, Boost 1.91 from the system. simple_enum, glaze and,
+Needed: clang 22, the C++ library of gcc 15 or newer, CMake 3.28, Ninja, Boost 1.89 from the system. simple_enum, glaze and,
 for the tests, ut-ext come through CPM; `CPM_SOURCE_CACHE` names a cache of the downloads.
 
 ```sh
@@ -58,7 +58,7 @@ target_link_libraries(my_tests PRIVATE state_explorer::state_explorer)
 
 The headers of the library include simple_enum, glaze and Boost. `find_package(state_explorer)` uses the targets
 `simple_enum::simple_enum` (or `simple_enum`) and `glaze::glaze` when the project already has them, for example from CPM
-before this call; only missing ones are looked for in the system. Boost 1.91 or newer comes from the system.
+before this call; only missing ones are looked for in the system. Boost 1.89 or newer comes from the system.
 
 ## A whole example
 

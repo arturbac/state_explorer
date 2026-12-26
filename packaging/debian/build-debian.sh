@@ -1,6 +1,6 @@
 #!/bin/bash
 # Build of the package libstate-explorer-dev on Debian with libstdc++ 15 or newer (Debian 13 has 14), clang 22 and Boost
-# 1.91 from a clone of the repository; the installation is a separate apt-get install of the built package (the script
+# 1.89 from a clone of the repository; the installation is a separate apt-get install of the built package (the script
 # installs nothing).
 #
 # Usage: build-debian.sh (no arguments). The source tree is the clone holding this script (two levels above

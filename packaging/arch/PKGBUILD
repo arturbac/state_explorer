@@ -16,7 +16,7 @@ url="https://github.com/arturbac/state_explorer"
 license=('MIT' 'BSL-1.0')
 # The installed headers include Boost, simple_enum and glaze; the last two come from the project that uses the library
 # (CPM) or from the system
-depends=('boost>=1.91')
+depends=('boost>=1.89')
 makedepends=('cmake' 'ninja' 'clang>=22')
 # staticlibs: makepkg removes static libraries by default; !lto: LTO objects work only with the same version of the
 # compiler
