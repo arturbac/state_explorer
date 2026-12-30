@@ -11,8 +11,9 @@ inherit cmake flag-o-matic toolchain-funcs
 # Release build without debug information (NDEBUG: src_configure); the default of cmake.eclass is RelWithDebInfo.
 CMAKE_BUILD_TYPE="Release"
 
-# simple_enum v0.9.5, glaze v6.0.1, ut-ext v2.0.1_10
+# simple_enum v0.9.5, small_vectors v4.0.0, glaze v6.0.1, ut-ext v2.0.1_10
 SIMPLE_ENUM_COMMIT="e4d7eae8df7f8d27993b446ce4bb51e3d2a857dd"
+SMALL_VECTORS_COMMIT="d1ada69e3d9cd707d959be5135761b878f420f2f"
 GLAZE_COMMIT="f6a1977fb43ab144490a5977792de92febdd7495"
 UT_EXT_COMMIT="22d3e7091ca178f07d681311ba3fd922b171f049"
 CPM_VERSION="0.43.2"
@@ -23,6 +24,8 @@ SRC_URI="
 	${P}.tar.gz
 	fetch+https://github.com/arturbac/simple_enum/archive/${SIMPLE_ENUM_COMMIT}.tar.gz
 		-> simple_enum-${SIMPLE_ENUM_COMMIT}.tar.gz
+	fetch+https://github.com/arturbac/small_vectors/archive/${SMALL_VECTORS_COMMIT}.tar.gz
+		-> small_vectors-${SMALL_VECTORS_COMMIT}.tar.gz
 	fetch+https://github.com/stephenberry/glaze/archive/${GLAZE_COMMIT}.tar.gz
 		-> glaze-${GLAZE_COMMIT}.tar.gz
 	fetch+https://github.com/cpm-cmake/CPM.cmake/releases/download/v${CPM_VERSION}/CPM.cmake
@@ -40,8 +43,8 @@ KEYWORDS="~amd64"
 IUSE="test"
 RESTRICT="fetch mirror !test? ( test )"
 
-# The installed headers include Boost, simple_enum and glaze; the last two come from the project that uses the library
-# (CPM) or from the system.
+# The installed headers include Boost, simple_enum, small_vectors and glaze; the last three come from the project that
+# uses the library (CPM) or from the system.
 RDEPEND=">=dev-libs/boost-1.89.0"
 DEPEND="${RDEPEND}"
 BDEPEND="
@@ -54,7 +57,8 @@ pkg_nofetch() {
 }
 
 src_unpack() {
-	unpack "${P}.tar.gz" "glaze-${GLAZE_COMMIT}.tar.gz" "simple_enum-${SIMPLE_ENUM_COMMIT}.tar.gz"
+	unpack "${P}.tar.gz" "glaze-${GLAZE_COMMIT}.tar.gz" "simple_enum-${SIMPLE_ENUM_COMMIT}.tar.gz" \
+		"small_vectors-${SMALL_VECTORS_COMMIT}.tar.gz"
 	use test && unpack "ut-ext-${UT_EXT_COMMIT}.tar.gz"
 }
 
@@ -79,6 +83,7 @@ src_configure() {
 		-DCPM_SOURCE_CACHE="${T}/cpm"
 		-DCPM_glaze_SOURCE="${WORKDIR}/glaze-${GLAZE_COMMIT}"
 		-DCPM_simple_enum_SOURCE="${WORKDIR}/simple_enum-${SIMPLE_ENUM_COMMIT}"
+		-DCPM_small_vectors_SOURCE="${WORKDIR}/small_vectors-${SMALL_VECTORS_COMMIT}"
 		-DFETCHCONTENT_FULLY_DISCONNECTED=ON
 	)
 	use test && mycmakeargs+=( -DCPM_ut_SOURCE="${WORKDIR}/ut-ext-${UT_EXT_COMMIT}" )

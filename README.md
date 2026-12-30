@@ -13,8 +13,8 @@ job. Out of scope: properties like "it ends some day", threads, states on disk.
 
 ## Build
 
-Needed: clang 22, the C++ library of gcc 15 or newer, CMake 3.28, Ninja, Boost 1.89 from the system. simple_enum, glaze and,
-for the tests, ut-ext come through CPM; `CPM_SOURCE_CACHE` names a cache of the downloads.
+Needed: clang 22, the C++ library of gcc 15 or newer, CMake 3.28, Ninja, Boost 1.89 from the system. simple_enum,
+small_vectors, glaze and, for the tests, ut-ext come through CPM; `CPM_SOURCE_CACHE` names a cache of the downloads.
 
 ```sh
 cmake --preset release
@@ -56,9 +56,11 @@ find_package(state_explorer 0.1 CONFIG REQUIRED)
 target_link_libraries(my_tests PRIVATE state_explorer::state_explorer)
 ```
 
-The headers of the library include simple_enum, glaze and Boost. `find_package(state_explorer)` uses the targets
-`simple_enum::simple_enum` (or `simple_enum`) and `glaze::glaze` when the project already has them, for example from CPM
-before this call; only missing ones are looked for in the system. Boost 1.89 or newer comes from the system.
+The headers of the library include simple_enum, small_vectors, glaze and Boost. `find_package(state_explorer)` uses the
+targets `simple_enum::simple_enum` (or `simple_enum`), `small_vectors::small_vectors` (or `small_vectors`) and
+`glaze::glaze` when the project already has them, for example from CPM before this call; only missing ones are looked for
+in the system. small_vectors has a compiled part, so its target must be a library and not only a directory of headers.
+Boost 1.89 or newer comes from the system.
 
 ## A whole example
 
@@ -256,8 +258,11 @@ an owner, a deadline and effects).
 - Line 0 of the sequence is the initial state. Every other line has the event, its outcome and the state after it.
 - `event kinds not seen` lists events that never happened. The model may be wrong there.
 - `WARNING: rule` means that the rule never applied, so it checked nothing.
-- An error is not a report and never means "checked": `invalid_limits`, `no_initial_states`, `out_of_memory` and
-  `invalid_rule` (a rule without `holds`). Exceptions of the model go to the caller.
+- An error is not a report and never means "checked": `invalid_limits`, `no_initial_states`, `out_of_memory`,
+  `invalid_rule` (a rule without `holds`) and `too_many_states` (the model has more than 2^32 states and the limits allow
+  them). Exceptions of the model go to the caller.
+- An internal error of the library, a defect that no model and no limit should cause, writes a message to stderr and ends the
+  program with `std::abort`: going on could give a false `COMPLETE`.
 
 The caller always gives the limits. `max_states` equal to the number of states, or `max_depth` equal to the depth, still gives
 `COMPLETE`.
@@ -327,8 +332,12 @@ compare_paths(model, make_subject, {.max_length = 6, .max_paths = 1'000'000});
 - A match covers only the compared sequences and only what is in the outcome and the observation.
 - A difference does not say who is right: the defect can be in the code or in the model.
 
+## Places with state
+
+None: the library computes in one thread and keeps nothing between two calls, in the memory or on disk.
+
 ## Benchmark
 
-`explore_benchmark small|large N` explores N independent counters with 10 values each, 10^N states of 28 bytes or 1 kB. It
-checks the counts, which are known in advance, and prints the time and the growth of the peak memory. Read the times from the
-release variant.
+`explore_benchmark small|medium|large N` explores N independent counters with 10 values each, 10^N states of 28 bytes,
+61 bytes or 1 kB. N is at most 6, for `medium` at most 7. It checks the counts, which are known in advance, and prints the
+time and the growth of the peak memory. Read the times from the release variant.

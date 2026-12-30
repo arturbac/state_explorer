@@ -48,7 +48,7 @@ struct rule_count_t
   std::size_t uses;
   };
 
-/// The search of `explorer_t` for a small model, in a form that the compiler can run: the map and the queue of
+/// The search of `explorer_t` for a small model, in a form that the compiler can run: the blocks and the set of
 /// `state_search_t` do not work there. Every new state is compared with all known ones. The order, the limits and the
 /// precedence of the findings are those of `explore`. Exceptions of the model and std::bad_alloc go to the caller.
 template<concepts::model model_type>
@@ -107,23 +107,24 @@ private:
     {
     if(limits_.max_states == 0U)
       return stop(finding_e::no_states_allowed, {});
-    if(not prepare_rules(model_->state_rules, state_rule_counts_))
+    if(not are_complete(model_->state_rules))
       return false;
+    state_rule_counts_.resize(std::size_t(std::ranges::distance(model_->state_rules)));
     if constexpr(has_step_rules<model_type>)
-      return prepare_rules(model_->step_rules, step_rule_counts_);
-    else
-      return true;
+      {
+      if(not are_complete(model_->step_rules))
+        return false;
+      step_rule_counts_.resize(std::size_t(std::ranges::distance(model_->step_rules)));
+      }
+    return true;
     }
 
   [[nodiscard]]
-  constexpr auto prepare_rules(std::ranges::input_range auto const & rules, std::vector<rule_count_t> & counts) -> bool
+  constexpr auto are_complete(std::ranges::input_range auto const & rules) -> bool
     {
     for(auto const & rule: rules)
-      {
       if(rule.holds == nullptr)
         return stop(finding_e::rule_without_holds, rule.name);
-      counts.emplace_back(0U);
-      }
     return true;
     }
 

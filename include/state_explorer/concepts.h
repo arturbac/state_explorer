@@ -146,6 +146,14 @@ concept has_events = requires(type const & model, type::state_t const & state) {
   { model.events(state) } -> range_of<typename type::event_t>;
 };
 
+/// The list of the model is a view: it can refer to the model or to the state. A view whose move can throw is left out:
+/// it must not go through a function that is `noexcept`.
+template<typename type>
+concept has_view_of_events = has_events<type> and requires(type const & model, type::state_t const & state) {
+  requires std::ranges::view<std::remove_cvref_t<decltype(model.events(state))>>;
+  requires std::is_nothrow_move_constructible_v<std::remove_cvref_t<decltype(model.events(state))>>;
+};
+
 /// The model has a function `possible`, also one that the tool cannot use.
 template<typename type>
 concept calls_possible

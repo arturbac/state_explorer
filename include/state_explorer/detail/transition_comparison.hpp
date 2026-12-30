@@ -6,7 +6,9 @@
 #include <state_explorer/detail/state_search.hpp>
 #include <state_explorer/errors.h>
 #include <algorithm>
+#include <concepts>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <ranges>
 #include <utility>
@@ -15,8 +17,11 @@ namespace state_explorer::detail
   {
 /// Compares every transition of the model with the code, each one after the shortest way to its state. A hidden state
 /// of the code that depends on the way is not seen here; `path_comparison_t` finds it. Exceptions of the model, of the
-/// subject and std::bad_alloc go to `compare_transitions`.
-template<concepts::observed_model model_type, concepts::subject_maker_for<model_type> maker_type>
+/// subject and std::bad_alloc go to `compare_transitions`. `number_type` as in `state_search_t`.
+template<
+  concepts::observed_model model_type,
+  concepts::subject_maker_for<model_type> maker_type,
+  std::unsigned_integral number_type = uint32_t>
 class transition_comparison_t
   {
 public:
@@ -25,8 +30,7 @@ public:
   using result_t = expected_ec<comparison_report_t<model_type>>;
 
 private:
-  using search_t = state_search_t<model_type>;
-  using entry_t = search_t::entry_t;
+  using search_t = state_search_t<model_type, number_type>;
 
   model_type const * model_;
   maker_type const * make_subject_;
@@ -57,16 +61,19 @@ private:
   [[nodiscard]]
   auto compare_initial(state_t const & initial_state) -> bool;
   [[nodiscard]]
-  auto expand(entry_t const & entry) -> bool;
+  auto expand(number_type number) -> bool;
   [[nodiscard]]
-  auto compare_transition(entry_t const & entry, event_t const & event) -> bool;
+  auto compare_transition(number_type number, event_t const & event) -> bool;
 
   [[nodiscard]]
   auto take_report() -> comparison_report_t<model_type>;
   };
 
-template<concepts::observed_model model_type, concepts::subject_maker_for<model_type> maker_type>
-transition_comparison_t<model_type, maker_type>::transition_comparison_t(
+template<
+  concepts::observed_model model_type,
+  concepts::subject_maker_for<model_type> maker_type,
+  std::unsigned_integral number_type>
+transition_comparison_t<model_type, maker_type, number_type>::transition_comparison_t(
   model_type const & model, maker_type const & make_subject, limits_t limits
 ) :
     model_{&model},
@@ -75,8 +82,11 @@ transition_comparison_t<model_type, maker_type>::transition_comparison_t(
   {
   }
 
-template<concepts::observed_model model_type, concepts::subject_maker_for<model_type> maker_type>
-auto transition_comparison_t<model_type, maker_type>::run() -> result_t
+template<
+  concepts::observed_model model_type,
+  concepts::subject_maker_for<model_type> maker_type,
+  std::unsigned_integral number_type>
+auto transition_comparison_t<model_type, maker_type, number_type>::run() -> result_t
   {
   bool go_on{std::ranges::all_of(
     model_->initial_states(), [this](state_t const & state) -> bool { return compare_initial(state); }
@@ -86,46 +96,62 @@ auto transition_comparison_t<model_type, maker_type>::run() -> result_t
 
   while(go_on)
     {
-    entry_t const * const entry{search_.next()};
-    if(entry == nullptr)
+    auto const number{search_.next()};
+    if(not number.has_value())
       break;
-    go_on = expand(*entry);
+    go_on = expand(*number);
     }
+  if(search_.is_out_of_numbers()) [[unlikely]]
+    return simple_enum::make_unexpected_ec(exploration_error_e::too_many_states);
   return take_report();
   }
 
-template<concepts::observed_model model_type, concepts::subject_maker_for<model_type> maker_type>
-auto transition_comparison_t<model_type, maker_type>::compare_initial(state_t const & initial_state) -> bool
+template<
+  concepts::observed_model model_type,
+  concepts::subject_maker_for<model_type> maker_type,
+  std::unsigned_integral number_type>
+auto transition_comparison_t<model_type, maker_type, number_type>::compare_initial(state_t const & initial_state)
+  -> bool
   {
   auto subject{(*make_subject_)(initial_state)};
   difference_ = initial_difference(*model_, subject, initial_state);
-  return not difference_.has_value() and search_.visit_initial(initial_state).result != visit_e::beyond_states;
+  return not difference_.has_value() and goes_on(search_.visit_initial(initial_state));
   }
 
-template<concepts::observed_model model_type, concepts::subject_maker_for<model_type> maker_type>
-auto transition_comparison_t<model_type, maker_type>::expand(entry_t const & entry) -> bool
+template<
+  concepts::observed_model model_type,
+  concepts::subject_maker_for<model_type> maker_type,
+  std::unsigned_integral number_type>
+auto transition_comparison_t<model_type, maker_type, number_type>::expand(number_type number) -> bool
   {
   return std::ranges::all_of(
-    events_of(*model_, entry.first),
-    [this, &entry](event_t const & event) -> bool { return compare_transition(entry, event); }
+    events_of(*model_, search_.state_of(number)),
+    [this, number](event_t const & event) -> bool { return compare_transition(number, event); }
   );
   }
 
-template<concepts::observed_model model_type, concepts::subject_maker_for<model_type> maker_type>
-auto transition_comparison_t<model_type, maker_type>::compare_transition(entry_t const & entry, event_t const & event)
-  -> bool
+template<
+  concepts::observed_model model_type,
+  concepts::subject_maker_for<model_type> maker_type,
+  std::unsigned_integral number_type>
+auto transition_comparison_t<model_type, maker_type, number_type>::compare_transition(
+  number_type number, event_t const & event
+) -> bool
   {
-  trace_t<model_type> const trace{search_.trace_to(*model_, entry, event)};
+  trace_t<model_type> const trace{search_.trace_to(*model_, number, event)};
   difference_ = first_difference(*model_, *make_subject_, trace.initial_state, trace.steps);
   if(difference_.has_value())
     return false;
   ++compared_;
   longest_ = trace.steps.size();
-  return search_.visit(trace.steps.back().state, entry, event).result != visit_e::beyond_states;
+  return goes_on(search_.visit(trace.steps.back().state, event));
   }
 
-template<concepts::observed_model model_type, concepts::subject_maker_for<model_type> maker_type>
-auto transition_comparison_t<model_type, maker_type>::take_report() -> comparison_report_t<model_type>
+template<
+  concepts::observed_model model_type,
+  concepts::subject_maker_for<model_type> maker_type,
+  std::unsigned_integral number_type>
+auto transition_comparison_t<model_type, maker_type, number_type>::take_report() -> comparison_report_t<model_type>
   {
   bool const different{difference_.has_value()};
   return {

@@ -4,6 +4,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <ranges>
+#include <span>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -130,6 +132,35 @@ struct with_possible_t : common_t<state_type, event_e>
 struct with_events_t : common_t<state_t, event_with_parameter_t>
   {
   static auto events(state_t const &) -> std::vector<event_with_parameter_t>;
+
+  static constexpr no_step_rules_t step_rules{};
+  };
+
+struct with_view_of_events_t : common_t<state_t, event_with_parameter_t>
+  {
+  static auto events(state_t const &) -> std::span<event_with_parameter_t const>;
+
+  static constexpr no_step_rules_t step_rules{};
+  };
+
+/// A view that owns its elements. Its move can throw, because the move of the list can.
+struct throwing_view_t : std::ranges::view_base
+  {
+  throwing_view_t(throwing_view_t const &) = delete;
+  throwing_view_t(throwing_view_t &&) noexcept(false);
+  auto operator=(throwing_view_t const &) -> throwing_view_t & = delete;
+  auto operator=(throwing_view_t &&) noexcept(false) -> throwing_view_t &;
+  ~throwing_view_t() = default;
+
+  [[nodiscard]]
+  auto begin() const -> event_with_parameter_t const *;
+  [[nodiscard]]
+  auto end() const -> event_with_parameter_t const *;
+  };
+
+struct with_throwing_view_t : common_t<state_t, event_with_parameter_t>
+  {
+  static auto events(state_t const &) -> throwing_view_t;
 
   static constexpr no_step_rules_t step_rules{};
   };
@@ -308,6 +339,12 @@ static_assert(concepts::has_possible<with_possible_t<state_t>>);
 static_assert(not concepts::has_possible<with_events_t>);
 static_assert(concepts::has_events<with_events_t>);
 static_assert(not concepts::has_events<with_possible_t<state_t>>);
+
+static_assert(concepts::has_view_of_events<with_view_of_events_t>);
+static_assert(not concepts::has_view_of_events<with_events_t>);
+static_assert(std::ranges::view<throwing_view_t> and concepts::has_events<with_throwing_view_t>);
+static_assert(not concepts::has_view_of_events<with_throwing_view_t>);
+static_assert(not concepts::has_view_of_events<with_possible_t<state_t>>);
 
 static_assert(concepts::calls_possible<with_unused_possible_t>);
 static_assert(not concepts::calls_possible<with_events_t>);

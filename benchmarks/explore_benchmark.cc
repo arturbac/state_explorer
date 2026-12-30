@@ -14,6 +14,7 @@
 #include <span>
 #include <string_view>
 #include <system_error>
+#include <utility>
 
 // Measures one exploration of the model of the counters. One process makes one measurement, because the peak of the
 // memory never goes down.
@@ -22,22 +23,36 @@ namespace benchmark
 enum struct state_size_e : uint8_t
   {
   small,
-  large
+  large,
+  medium
   };
 
-consteval auto adl_enum_bounds(state_size_e) { return simple_enum::adl_info{state_size_e::small, state_size_e::large}; }
+consteval auto adl_enum_bounds(state_size_e)
+  { return simple_enum::adl_info{state_size_e::small, state_size_e::medium}; }
 
-/// The size limit of a small state and the size of a large one, in bytes.
+/// The size limit of a small state and the sizes of a medium and a large one, in bytes.
 inline constexpr std::size_t small_limit{32};
+inline constexpr std::size_t medium_size{61};
 inline constexpr std::size_t large_size{1024};
 
-/// The history that makes a state of `large_size` together with the counters.
+/// The history that makes a state of `medium_size` or `large_size` together with the counters.
+inline constexpr std::size_t medium_history{54};
 inline constexpr std::size_t large_history{250};
 
-static_assert(sizeof(counters::state_t<0>) <= small_limit);
-static_assert(sizeof(counters::state_t<large_history>) == large_size);
-static_assert(state_explorer::concepts::model<counters::model_t<0>>);
-static_assert(state_explorer::concepts::model<counters::model_t<large_history>>);
+/// The largest models have 10^6 and 10^7 states.
+inline constexpr std::size_t few_counters{6};
+inline constexpr std::size_t more_counters{7};
+
+using small_model_t = counters::model_t<uint32_t, few_counters, 0>;
+using medium_model_t = counters::model_t<uint8_t, more_counters, medium_history>;
+using large_model_t = counters::model_t<uint32_t, few_counters, large_history>;
+
+static_assert(sizeof(small_model_t::state_t) <= small_limit);
+static_assert(sizeof(medium_model_t::state_t) == medium_size);
+static_assert(sizeof(large_model_t::state_t) == large_size);
+static_assert(state_explorer::concepts::model<small_model_t>);
+static_assert(state_explorer::concepts::model<medium_model_t>);
+static_assert(state_explorer::concepts::model<large_model_t>);
 
 struct expected_counts_t
   {
@@ -70,13 +85,13 @@ namespace
   static_assert(counts_of(2) == two_counters);
 
   /// Prints the measurement, or the reason why there is none. Exceptions go to `main`.
-  template<std::size_t history_size>
+  template<state_explorer::concepts::model model_t>
   [[nodiscard]]
   auto measure(std::size_t active) -> int
     {
     using clock_t = std::chrono::steady_clock;
 
-    counters::model_t<history_size> const model{.active = active};
+    model_t const model{.active = active};
     auto const expected{counts_of(active)};
 
     auto const memory_before{peak_memory()};
@@ -119,7 +134,7 @@ namespace
     std::println(
       "state_bytes={} states={} transitions={} seconds={:.4f} states_per_second={:.0f} memory_bytes={} "
       "bytes_per_state={:.0f}",
-      sizeof(counters::state_t<history_size>),
+      sizeof(typename model_t::state_t),
       found.states,
       found.transitions,
       time.count(),
@@ -128,6 +143,31 @@ namespace
       double(memory) / double(found.states)
     );
     return EXIT_SUCCESS;
+    }
+
+  [[nodiscard]]
+  constexpr auto max_active(state_size_e size) noexcept -> std::size_t
+    {
+    switch(size)
+      {
+      case state_size_e::small:  return small_model_t::max_active;
+      case state_size_e::large:  return large_model_t::max_active;
+      case state_size_e::medium: return medium_model_t::max_active;
+      }
+    std::unreachable();
+    }
+
+  /// Exceptions go to `main`.
+  [[nodiscard]]
+  auto measure(state_size_e size, std::size_t active) -> int
+    {
+    switch(size)
+      {
+      case state_size_e::small:  return measure<small_model_t>(active);
+      case state_size_e::large:  return measure<large_model_t>(active);
+      case state_size_e::medium: return measure<medium_model_t>(active);
+      }
+    std::unreachable();
     }
 
   /// Exceptions go to `main`.
@@ -141,10 +181,15 @@ namespace
       std::size_t active{};
       char const * const text_end{std::to_address(text.end())};
       auto const [end, error]{std::from_chars(std::to_address(text.begin()), text_end, active)};
-      if(size and error == std::errc{} and end == text_end and active >= 1U and active <= counters::max_counters)
-        return *size == state_size_e::small ? measure<0>(active) : measure<large_history>(active);
+      if(size and error == std::errc{} and end == text_end and active >= 1U and active <= max_active(*size))
+        return measure(*size, active);
       }
-    std::println(stderr, "usage: explore_benchmark small|large N, N counters from 1 to {}", counters::max_counters);
+    std::println(
+      stderr,
+      "usage: explore_benchmark small|medium|large N, N counters from 1 to {}, for medium to {}",
+      small_model_t::max_active,
+      medium_model_t::max_active
+    );
     return EXIT_FAILURE;
     }
   }  // namespace
