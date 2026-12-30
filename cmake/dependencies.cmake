@@ -22,6 +22,26 @@ if(NOT TARGET simple_enum::simple_enum)
   add_library(simple_enum::simple_enum ALIAS simple_enum)
 endif()
 
+# DOWNLOAD_ONLY as above; small_vectors also needs a newer CMake than this project. One source file is compiled.
+cpmaddpackage(
+  NAME
+  small_vectors
+  GITHUB_REPOSITORY
+  arturbac/small_vectors
+  GIT_TAG
+  v4.0.0
+  DOWNLOAD_ONLY
+  YES)
+if(NOT TARGET small_vectors::small_vectors)
+  # The target of small_vectors has no name with a namespace in a build.
+  if(NOT TARGET small_vectors)
+    add_library(small_vectors STATIC ${small_vectors_SOURCE_DIR}/source/safe_buffers.cc)
+    target_compile_features(small_vectors PUBLIC cxx_std_23)
+    target_include_directories(small_vectors SYSTEM PUBLIC ${small_vectors_SOURCE_DIR}/include)
+  endif()
+  add_library(small_vectors::small_vectors ALIAS small_vectors)
+endif()
+
 cpmaddpackage(
   NAME
   glaze

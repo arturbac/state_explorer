@@ -22,6 +22,8 @@ suite<"errors"> const errors_suite{
       std::error_code const code{simple_enum::make_error_code(exploration_error_e::out_of_memory)};
       expect(code.message() == "Out Of Memory") << code.message();
       expect(code != simple_enum::make_error_code(exploration_error_e::no_initial_states)) << "errors compare equal";
+      std::error_code const no_numbers{simple_enum::make_error_code(exploration_error_e::too_many_states)};
+      expect(no_numbers.message() == "Too Many States") << no_numbers.message();
     };
   }
 };

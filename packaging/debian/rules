@@ -1,7 +1,7 @@
 #!/usr/bin/make -f
 # Build of the source package on the host of the installation: clang as in the presets and in the ebuild, the
-# dependencies of CPM from the component directories glaze, simple-enum, ut-ext and cpm of the source tree, no network
-# (FETCHCONTENT_FULLY_DISCONNECTED).
+# dependencies of CPM from the component directories glaze, simple-enum, small-vectors, ut-ext and cpm of the source
+# tree, no network (FETCHCONTENT_FULLY_DISCONNECTED).
 
 # clang-22 when it is installed: clang can be an older version next to it
 CLANG_SUFFIX := $(if $(shell command -v clang++-22 2>/dev/null),-22)
@@ -34,6 +34,7 @@ override_dh_auto_configure:
 		-DCPM_SOURCE_CACHE=$(CURDIR)/$(BUILD_DIRECTORY)-cpm \
 		-DCPM_glaze_SOURCE=$(CURDIR)/glaze \
 		-DCPM_simple_enum_SOURCE=$(CURDIR)/simple-enum \
+		-DCPM_small_vectors_SOURCE=$(CURDIR)/small-vectors \
 		-DCPM_ut_SOURCE=$(CURDIR)/ut-ext \
 		-DFETCHCONTENT_FULLY_DISCONNECTED=ON
 

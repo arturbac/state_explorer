@@ -35,7 +35,7 @@ add_library(state_explorer::state_explorer ALIAS state_explorer)
 target_include_directories(state_explorer PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 target_link_libraries(
   state_explorer
-  PUBLIC simple_enum::simple_enum glaze::glaze Boost::headers
+  PUBLIC simple_enum::simple_enum small_vectors::small_vectors glaze::glaze Boost::headers
   PRIVATE state_explorer::warnings)
 
 if(STATE_EXPLORER_ENABLE_INSTALL)

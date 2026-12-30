@@ -3,12 +3,18 @@
 include(CMakeFindDependencyMacro)
 
 # A target that the project already has, for example from CPM, is used; only a missing one is looked for in the system.
-# simple_enum added by CPM has no name with a namespace.
+# simple_enum and small_vectors added by CPM have no name with a namespace.
 if(TARGET simple_enum AND NOT TARGET simple_enum::simple_enum)
   add_library(simple_enum::simple_enum ALIAS simple_enum)
 endif()
 if(NOT TARGET simple_enum::simple_enum)
   find_dependency(simple_enum 0.9.5)
+endif()
+if(TARGET small_vectors AND NOT TARGET small_vectors::small_vectors)
+  add_library(small_vectors::small_vectors ALIAS small_vectors)
+endif()
+if(NOT TARGET small_vectors::small_vectors)
+  find_dependency(small_vectors 4.0.0)
 endif()
 if(NOT TARGET glaze::glaze)
   find_dependency(glaze)
@@ -16,10 +22,13 @@ endif()
 find_dependency(Boost @STATE_EXPLORER_BOOST_VERSION@ CONFIG COMPONENTS headers)
 
 # With DOWNLOAD_ONLY CPM answers find_package, but there is no target.
-if(NOT TARGET simple_enum::simple_enum OR NOT TARGET glaze::glaze)
+if(NOT TARGET simple_enum::simple_enum
+   OR NOT TARGET small_vectors::small_vectors
+   OR NOT TARGET glaze::glaze)
   set(${CMAKE_FIND_PACKAGE_NAME}_FOUND FALSE)
   set(${CMAKE_FIND_PACKAGE_NAME}_NOT_FOUND_MESSAGE
-      "state_explorer needs the targets simple_enum::simple_enum and glaze::glaze before find_package(state_explorer)")
+      "state_explorer needs the targets simple_enum::simple_enum, small_vectors::small_vectors and glaze::glaze before find_package(state_explorer)"
+  )
   return()
 endif()
 
@@ -31,7 +40,7 @@ if(NOT TARGET state_explorer::state_explorer)
       IMPORTED_LOCATION "@PACKAGE_STATE_EXPLORER_LIBRARY@"
       INTERFACE_COMPILE_FEATURES cxx_std_23
       INTERFACE_INCLUDE_DIRECTORIES "@PACKAGE_CMAKE_INSTALL_INCLUDEDIR@"
-      INTERFACE_LINK_LIBRARIES "simple_enum::simple_enum;glaze::glaze;Boost::headers")
+      INTERFACE_LINK_LIBRARIES "simple_enum::simple_enum;small_vectors::small_vectors;glaze::glaze;Boost::headers")
 endif()
 
 check_required_components(state_explorer)

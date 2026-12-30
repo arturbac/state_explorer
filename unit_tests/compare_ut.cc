@@ -6,6 +6,7 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <iterator>
 #include <new>
 #include <optional>
 #include <stdexcept>
@@ -55,6 +56,29 @@ consteval auto adl_enum_bounds(event_e) { return simple_enum::adl_info{event_e::
 consteval auto adl_enum_bounds(result_e) { return simple_enum::adl_info{result_e::done, result_e::too_late}; }
 
 consteval auto adl_enum_bounds(effect_e) { return simple_enum::adl_info{effect_e::granted, effect_e::expired}; }
+
+/// A list of events that can be neither copied nor moved.
+class pinned_events_t
+  {
+  std::vector<event_e> events_;
+
+public:
+  explicit pinned_events_t(std::vector<event_e> && events) noexcept : events_{std::move(events)} {}
+
+  pinned_events_t(pinned_events_t const &) = delete;
+  pinned_events_t(pinned_events_t &&) = delete;
+  auto operator=(pinned_events_t const &) -> pinned_events_t & = delete;
+  auto operator=(pinned_events_t &&) -> pinned_events_t & = delete;
+  ~pinned_events_t() = default;
+
+  [[nodiscard]]
+  auto begin() const noexcept [[clang::lifetimebound]] -> std::vector<event_e>::const_iterator
+    { return events_.begin(); }
+
+  [[nodiscard]]
+  auto end() const noexcept [[clang::lifetimebound]] -> std::vector<event_e>::const_iterator
+    { return events_.end(); }
+  };
 
 struct state_t
   {
@@ -318,6 +342,38 @@ struct throwing_t
     { throw std::runtime_error{"subject"}; }
 
   static auto end(registry_t & registry, int client) -> outcome_t { return registry.end(client); }
+  };
+
+/// The same model, but it lists the events itself.
+struct model_with_pinned_events_t
+  {
+  using state_t = model_t::state_t;
+  using event_t = model_t::event_t;
+  using outcome_t = model_t::outcome_t;
+  using observation_t = model_t::observation_t;
+  using step_t = model_t::step_t;
+
+  static constexpr std::array<state_explorer::state_rule_t<state_t>, 0> state_rules{};
+  static constexpr state_explorer::no_step_rules_t step_rules{};
+
+  static auto initial_states() -> std::array<state_t, 1> { return model_t::initial_states(); }
+
+  static auto events(state_t state) -> pinned_events_t
+    {
+    std::vector<event_e> events{};
+    std::ranges::copy_if(
+      simple_enum::enum_enumerations<event_e>(),
+      std::back_inserter(events),
+      [state](event_e event) -> bool { return model_t::possible(state, event); }
+    );
+    return pinned_events_t{std::move(events)};
+    }
+
+  static auto step(state_t state, event_e event) -> step_t { return model_t::step(state, event); }
+
+  static auto is_final(state_t state) -> bool { return model_t::is_final(state); }
+
+  static auto observe(state_t state) -> observation_t { return model_t::observe(state); }
   };
 
 namespace concepts
@@ -625,6 +681,16 @@ suite<"compare_transitions"> const compare_transitions_suite{
       expect(report->compared == transitions and report->longest == 3_ul) << to_text(*report);
       expect(to_text(*report) == "MATCH\ncompared without a difference: 11 transitions, longest sequence 3\n")
         << to_text(*report);
+    };
+
+    "a list of events that cannot be moved"_test = [] -> void
+    {
+      auto const report{compare_transitions(model_with_pinned_events_t{}, make_subject<right_code_t>, wide)};
+      expect(fatal(report.has_value())) << "an error instead of a report";
+      expect(report->verdict == comparison_e::match and report->compared == transitions) << to_text(*report);
+      auto const by_paths{compare_paths(model_with_pinned_events_t{}, make_subject<right_code_t>, three_steps)};
+      expect(fatal(by_paths.has_value())) << "an error instead of a report of the paths";
+      expect(by_paths->verdict == comparison_e::match and by_paths->compared == paths_to_3) << to_text(*by_paths);
     };
 
     "P10: a defect only on the second way to a state is not seen"_test = [] -> void

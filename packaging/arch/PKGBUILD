@@ -14,27 +14,30 @@ arch=('x86_64')
 url="https://github.com/arturbac/state_explorer"
 # MIT: this package; BSL-1.0: compiled-in headers of simple_enum
 license=('MIT' 'BSL-1.0')
-# The installed headers include Boost, simple_enum and glaze; the last two come from the project that uses the library
-# (CPM) or from the system
+# The installed headers include Boost, simple_enum, small_vectors and glaze; the last three come from the project that
+# uses the library (CPM) or from the system
 depends=('boost>=1.89')
 makedepends=('cmake' 'ninja' 'clang>=22')
 # staticlibs: makepkg removes static libraries by default; !lto: LTO objects work only with the same version of the
 # compiler
 options=('staticlibs' '!lto')
 
-# simple_enum v0.9.5, glaze v6.0.1, ut-ext v2.0.1_10
+# simple_enum v0.9.5, small_vectors v4.0.0, glaze v6.0.1, ut-ext v2.0.1_10
 _simple_enum_commit=e4d7eae8df7f8d27993b446ce4bb51e3d2a857dd
+_small_vectors_commit=d1ada69e3d9cd707d959be5135761b878f420f2f
 _glaze_commit=f6a1977fb43ab144490a5977792de92febdd7495
 _ut_ext_commit=22d3e7091ca178f07d681311ba3fd922b171f049
 _cpm_version=0.43.2
 
 source=("$pkgname-$pkgver.tar"
         "simple_enum-$_simple_enum_commit.tar.gz::https://github.com/arturbac/simple_enum/archive/$_simple_enum_commit.tar.gz"
+        "small_vectors-$_small_vectors_commit.tar.gz::https://github.com/arturbac/small_vectors/archive/$_small_vectors_commit.tar.gz"
         "glaze-$_glaze_commit.tar.gz::https://github.com/stephenberry/glaze/archive/$_glaze_commit.tar.gz"
         "ut-ext-$_ut_ext_commit.tar.gz::https://github.com/arturbac/ut-ext/archive/$_ut_ext_commit.tar.gz"
         "CPM-$_cpm_version.cmake::https://github.com/cpm-cmake/CPM.cmake/releases/download/v$_cpm_version/CPM.cmake")
 sha256sums=('SKIP'
             '77e32cca32bf2fb7646c4c15a338749772d280c497df8c04ae694f0a57f53c4e'
+            '6c46841645e9a13d5d3359efe21c20bc8ad5ee8b8739490a7fe9fee60e85d4d1'
             '6aa4428660fa851b88cd2edcc588071fcf2f36deb0f7aa1d8c2c13be00259cc6'
             '369234b1ad8b915aa6cd6f8cba017249720181605613cab81d8b34753e093327'
             '49a3bef91ceb65bb66d57255e12d1ffd22abc2f6408fa9fe4534c544a2f232aa')
@@ -59,6 +62,7 @@ build() {
     -DSTATE_EXPLORER_ENABLE_BENCHMARKS=OFF \
     -DCPM_SOURCE_CACHE="$srcdir/cpm" \
     -DCPM_simple_enum_SOURCE="$srcdir/simple_enum-$_simple_enum_commit" \
+    -DCPM_small_vectors_SOURCE="$srcdir/small_vectors-$_small_vectors_commit" \
     -DCPM_glaze_SOURCE="$srcdir/glaze-$_glaze_commit" \
     -DCPM_ut_SOURCE="$srcdir/ut-ext-$_ut_ext_commit" \
     -DFETCHCONTENT_FULLY_DISCONNECTED=ON

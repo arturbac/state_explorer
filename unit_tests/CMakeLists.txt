@@ -8,6 +8,7 @@ function(add_state_explorer_test source)
   set_tests_properties(${name} PROPERTIES WORKING_DIRECTORY ${directory})
 endfunction()
 
+add_state_explorer_test(block_sequence_ut.cc)
 add_state_explorer_test(compare_ut.cc)
 add_state_explorer_test(concepts_ut.cc)
 add_state_explorer_test(errors_ut.cc)
@@ -16,6 +17,7 @@ add_state_explorer_test(format_ut.cc)
 add_state_explorer_test(login_race_ut.cc)
 add_state_explorer_test(readme_ut.cc)
 add_state_explorer_test(reflect_ut.cc)
+add_state_explorer_test(state_search_ut.cc)
 
 # A broken rule must stop the compilation and the message must name the rule and the events. The compiler is called
 # directly: a build tool started by a test would work in the build directory of the tests. Without the own directories
@@ -48,6 +50,7 @@ if(STATE_EXPLORER_ENABLE_INSTALL)
       -DWORK_DIRECTORY=${CMAKE_CURRENT_BINARY_DIR}/run/install -DVERSION=${PROJECT_VERSION} -DGENERATOR=${CMAKE_GENERATOR} -DMAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}
       -DCOMPILER=${CMAKE_CXX_COMPILER} -DBUILD_TYPE=${CMAKE_BUILD_TYPE} "-DFLAGS=${CMAKE_CXX_FLAGS}"
       "-DLINKER_FLAGS=${CMAKE_EXE_LINKER_FLAGS}" -DBOOST_DIRECTORY=${Boost_DIR}
-      -DSIMPLE_ENUM_INCLUDE=${simple_enum_SOURCE_DIR}/include -DGLAZE_INCLUDE=${glaze_SOURCE_DIR}/include -P
+      -DSIMPLE_ENUM_INCLUDE=${simple_enum_SOURCE_DIR}/include -DSMALL_VECTORS_DIRECTORY=${small_vectors_SOURCE_DIR}
+      -DGLAZE_INCLUDE=${glaze_SOURCE_DIR}/include -P
       ${CMAKE_CURRENT_SOURCE_DIR}/install/run.cmake)
 endif()

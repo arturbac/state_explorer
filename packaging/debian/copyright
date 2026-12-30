@@ -9,6 +9,10 @@ Files: glaze/*
 Copyright: 2019-present Stephen Berry
 License: MIT
 
+Files: small-vectors/*
+Copyright: 2022 Artur Bać
+License: MIT
+
 Files: simple-enum/*
 Copyright: Artur Bać
 License: BSL-1.0

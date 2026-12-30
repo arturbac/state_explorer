@@ -10,6 +10,7 @@
 #include <stdexcept>
 #include <system_error>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 // Small graphs whose results are known in advance: the edges are the steps of the model.
@@ -149,6 +150,42 @@ struct limited_counter_t : counter_t
   static constexpr std::array state_rules{state_explorer::state_rule_t<node_t>{
     .name = "below the last", .applies = nullptr, .holds = [](node_t const & state) -> bool { return state.id < last; }
   }};
+  };
+
+/// The move of a list can throw, for example the one of std::deque without memory. The search does not move it.
+class events_with_throwing_move_t
+  {
+  std::vector<counter_event_t> events_;
+
+public:
+  explicit events_with_throwing_move_t(std::vector<counter_event_t> && events) noexcept : events_{std::move(events)} {}
+
+  events_with_throwing_move_t(events_with_throwing_move_t const &) = delete;
+
+  // The exception is the test.
+  // NOLINTBEGIN(*-noexcept-move-constructor,*-noexcept-move-operations,*-exception-escape)
+  [[noreturn]]
+  events_with_throwing_move_t(events_with_throwing_move_t &&)
+    { throw std::bad_alloc{}; }
+  // NOLINTEND(*-noexcept-move-constructor,*-noexcept-move-operations,*-exception-escape)
+
+  auto operator=(events_with_throwing_move_t const &) -> events_with_throwing_move_t & = delete;
+  auto operator=(events_with_throwing_move_t &&) -> events_with_throwing_move_t & = delete;
+  ~events_with_throwing_move_t() = default;
+
+  [[nodiscard]]
+  auto begin() const noexcept [[clang::lifetimebound]] -> std::vector<counter_event_t>::const_iterator
+    { return events_.begin(); }
+
+  [[nodiscard]]
+  auto end() const noexcept [[clang::lifetimebound]] -> std::vector<counter_event_t>::const_iterator
+    { return events_.end(); }
+  };
+
+struct counter_with_throwing_move_t : counter_t
+  {
+  static auto events(node_t const & state) -> events_with_throwing_move_t
+    { return events_with_throwing_move_t{counter_t::events(state)}; }
   };
 
 struct out_of_memory_t : model_t
@@ -706,6 +743,15 @@ suite<"explore"> const explore_suite{
         << report.error().message();
       expect(throws<std::runtime_error>([] -> void { std::ignore = explore(throwing_t{ring()}, wide); }))
         << "the exception of the model was lost";
+    };
+
+    "a list of events whose move throws is not moved"_test = [] -> void
+    {
+      auto const report{explore(counter_with_throwing_move_t{}, wide)};
+      expect(fatal(report.has_value())) << report.error_or(std::error_code{}).message();
+      expect(report->verdict == verdict_e::complete) << to_text(*report);
+      // The states 0 to 3; two events in 0 and 1, one in 2, none in 3.
+      expect(report->states == 4_ul and report->transitions == 5_ul) << to_text(*report);
     };
 
     "the compiler finds the same as explore"_test = [] -> void

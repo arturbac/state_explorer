@@ -2,8 +2,8 @@ include(CMakePackageConfigHelpers)
 
 # Everything is in the component state_explorer: ut-ext brings its own installation rules, which do not belong to this
 # package (cmake --install BUILD --component state_explorer).
-# The public headers include simple_enum, glaze and Boost. They are dependencies of the package configuration and are not
-# installed here: state_explorerConfig.cmake.in.
+# The public headers include simple_enum, small_vectors, glaze and Boost. They are dependencies of the package
+# configuration and are not installed here: state_explorerConfig.cmake.in.
 set(STATE_EXPLORER_CMAKEDIR ${CMAKE_INSTALL_LIBDIR}/cmake/state_explorer)
 
 install(TARGETS state_explorer ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR} COMPONENT state_explorer)
